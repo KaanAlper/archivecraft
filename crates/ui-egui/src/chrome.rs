@@ -256,7 +256,7 @@ impl App {
             return;
         };
         let result = if install {
-            std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| integration::install(&exe, &places, integration::detect()).map_err(|e| e.to_string()))
+            integration::launcher_exe().map_err(|e| e.to_string()).and_then(|exe| integration::install(&exe, &places, integration::detect()).map_err(|e| e.to_string()))
         } else {
             integration::uninstall(&places).map_err(|e| e.to_string())
         };
@@ -1226,11 +1226,12 @@ impl eframe::App for App {
         for id in std::mem::take(&mut self.fired) {
             self.run_command(&id);
         }
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.title()));
         self.hud.toolbar_buttons = 0;
         if self.launch.action.is_some() {
+            // Standalone: the native window is the dialog; fit_standalone names and sizes it.
             egui::CentralPanel::default().show(ui, |_| {});
             dialogs::show_all(self, &ctx);
+            dialogs::fit_standalone(&ctx);
             self.files.show_pending(Some(&*frame));
             for (pick, answer) in self.files.take_answers() {
                 self.deliver(pick, answer);
@@ -1242,6 +1243,7 @@ impl eframe::App for App {
             }
             return;
         }
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.title()));
         self.draw_menu(ui);
         self.draw_toolbar(ui);
         self.draw_path_bar(ui);

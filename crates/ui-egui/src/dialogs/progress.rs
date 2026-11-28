@@ -20,13 +20,11 @@ pub fn show_job(app: &mut App, ctx: &egui::Context) {
         let mut cancel = false;
         let mut pause = None;
         let mut background = false;
-        egui::Window::new(job.title.clone())
-            .id(egui::Id::unique("ac-progress"))
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .default_width(380.0)
-            .show(ctx, |ui| {
+        let mut win = super::window(ctx, job.title.clone(), "ac-progress").resizable(false).default_width(380.0);
+        if !super::standalone(ctx) {
+            win = win.anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]);
+        }
+        win.show(ctx, |ui| {
                 ui.set_width(380.0);
                 egui::Frame::group(ui.style()).show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -269,7 +267,7 @@ impl DiagWindow {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        super::window(self.title.clone(), "ac-diags").open(&mut open).default_size([560.0, 320.0]).show(ctx, |ui| {
+        super::window(ctx, self.title.clone(), "ac-diags").open(&mut open).default_size([560.0, 320.0]).show(ctx, |ui| {
             egui_extras::TableBuilder::new(ui)
                 .striped(true)
                 .resizable(true)

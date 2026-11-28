@@ -83,7 +83,7 @@ impl InfoDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        window(tl!("Archive details"), "ac-info").open(&mut open).resizable(false).default_width(480.0).show(ctx, |ui| {
+        window(ctx, tl!("Archive details"), "ac-info").open(&mut open).resizable(false).default_width(480.0).show(ctx, |ui| {
             tabs(ui, &mut self.tab, &[tl!("Summary"), tl!("Note")]);
             match &self.listing {
                 Err(e) => {

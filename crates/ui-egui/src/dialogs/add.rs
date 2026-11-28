@@ -358,7 +358,7 @@ impl AddDialog {
         let mut flow = Flow::Keep;
         let title = if self.fixed_format.is_some() { tl!("Add to an archive") } else { tl!("Pack into an archive") };
         let mut open = true;
-        window(title, "ac-add").open(&mut open).default_width(620.0).show(ctx, |ui| {
+        window(ctx, title, "ac-add").open(&mut open).default_width(620.0).show(ctx, |ui| {
             tabs(ui, &mut self.tab, &[tl!("Basics"), tl!("Extras"), tl!("Files"), tl!("Dates"), tl!("Note")]);
             ui.set_min_height(330.0);
             match self.tab {

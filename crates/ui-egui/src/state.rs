@@ -216,6 +216,7 @@ impl App {
             }
         }
         if let Some(a) = launch.action {
+            dialogs::set_standalone(ctx, true);
             app.launch_action(a);
         } else if app.prefs.get().interface.guide_on_start && !scripted {
             app.ui_state.wizard = Some(dialogs::wizard::Wizard::default());

@@ -87,7 +87,7 @@ impl Viewer {
         let mut flow = Flow::Keep;
         let mut open = true;
         let wid = format!("ac-viewer-{}", self.id);
-        window(tf!("Looking at {n}", n = self.name), &wid).open(&mut open).default_size([720.0, 520.0]).show(ctx, |ui| {
+        window(ctx, tf!("Looking at {n}", n = self.name), &wid).open(&mut open).default_size([720.0, 520.0]).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(tf!("{n} bytes", n = archivecraft_engine::model::util::group_digits(self.size as u64)));
                 if let Body::Text(_, enc) = &self.body {

@@ -116,7 +116,7 @@ impl RepairDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        window(tl!("Repair an archive"), "ac-repair").open(&mut open).resizable(false).default_width(460.0).show(ctx, |ui| {
+        window(ctx, tl!("Repair an archive"), "ac-repair").open(&mut open).resizable(false).default_width(460.0).show(ctx, |ui| {
             ui.label(egui::RichText::new(self.archive.display().to_string()).strong());
             ui.label(if archivecraft_engine::par2::find_for(&self.archive).is_some() {
                 tl!("Recovery data was found: damaged parts can be rebuilt exactly.")
@@ -167,7 +167,7 @@ impl ConvertDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        window(tl!("Convert archives"), "ac-convert").open(&mut open).resizable(false).default_width(480.0).show(ctx, |ui| {
+        window(ctx, tl!("Convert archives"), "ac-convert").open(&mut open).resizable(false).default_width(480.0).show(ctx, |ui| {
             if self.sources.is_empty() {
                 ui.label(tl!("Choose archives in the list first, or open one."));
             }
@@ -257,7 +257,7 @@ impl Default for BenchWindow {
 impl BenchWindow {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut open = true;
-        window(tl!("Speed test"), "ac-bench").open(&mut open).default_width(480.0).show(ctx, |ui| {
+        window(ctx, tl!("Speed test"), "ac-bench").open(&mut open).default_width(480.0).show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
                 for f in Format::WRITABLE {
                     ui.radio_value(&mut self.format, f, tl!(f.label()));
@@ -305,7 +305,7 @@ impl BookmarksWindow {
         let mut list = app.prefs.get().saved.bookmarks.clone();
         let mut changed = false;
         let mut go = None;
-        window(tl!("Bookmarks"), "ac-bookmarks").open(&mut open).default_width(480.0).show(ctx, |ui| {
+        window(ctx, tl!("Bookmarks"), "ac-bookmarks").open(&mut open).default_width(480.0).show(ctx, |ui| {
             if list.is_empty() {
                 ui.label(tl!("No bookmarks yet. Use Bookmarks > Bookmark this place."));
             }

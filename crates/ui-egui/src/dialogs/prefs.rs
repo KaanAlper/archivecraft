@@ -401,7 +401,7 @@ impl PrefsDialog {
             if want != integration::installed(&places) || *ip != prev {
                 let _ = integration::uninstall(&places);
                 if (want != Targets::default() || opts.desktop_shortcut)
-                    && let Ok(exe) = std::env::current_exe()
+                    && let Ok(exe) = integration::launcher_exe()
                 {
                     let _ = integration::install_with_options(&exe, &places, want, &opts);
                 }

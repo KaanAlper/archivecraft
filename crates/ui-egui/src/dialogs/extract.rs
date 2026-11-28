@@ -220,7 +220,7 @@ impl ExtractDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        window(tl!("Unpack"), "ac-extract").open(&mut open).default_width(640.0).show(ctx, |ui| {
+        window(ctx, tl!("Unpack"), "ac-extract").open(&mut open).default_width(640.0).show(ctx, |ui| {
             tabs(ui, &mut self.tab, &[tl!("Where"), tl!("More"), tl!("Several archives")]);
             match self.tab {
                 0 => self.general(ui, app),

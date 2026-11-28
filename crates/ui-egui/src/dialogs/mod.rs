@@ -120,9 +120,72 @@ pub fn show_all(app: &mut App, ctx: &egui::Context) {
     run!(app, ctx, message);
 }
 
-/// A dialog window in the app's style.
-pub fn window(title: impl Into<egui::WidgetText>, id: &str) -> egui::Window<'static> {
-    egui::Window::new(title).id(egui::Id::unique(id)).collapsible(false).resizable(true).pivot(egui::Align2::CENTER_CENTER).default_pos(egui::pos2(480.0, 330.0))
+const STANDALONE: &str = "ac-standalone";
+const STANDALONE_DRAWN: &str = "ac-standalone-drawn";
+/// Smallest native window in standalone mode, so the questions a job can ask still fit.
+const STANDALONE_MIN: egui::Vec2 = egui::vec2(460.0, 320.0);
+
+/// Started from the file manager (`--add`, `--extract`, …): the app is only its dialog, so each
+/// dialog is drawn as the native window itself rather than as a window floating inside one.
+pub fn set_standalone(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(STANDALONE), on));
+}
+
+pub fn standalone(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(egui::Id::unique(STANDALONE))).unwrap_or(false)
+}
+
+/// A dialog window in the app's style. In standalone mode it has no title bar or frame of its
+/// own and sits at the top left; [`fit_standalone`] then sizes and names the native window after it.
+pub fn window(ctx: &egui::Context, title: impl Into<egui::WidgetText>, id: &str) -> egui::Window<'static> {
+    let title = title.into();
+    let win_id = egui::Id::unique(id);
+    if standalone(ctx) {
+        let name = title.text().to_string();
+        ctx.data_mut(|d| d.get_temp_mut_or_default::<Vec<(egui::Id, String)>>(egui::Id::unique(STANDALONE_DRAWN)).push((win_id, name)));
+        let frame = egui::Frame::window(&ctx.global_style()).shadow(egui::Shadow::NONE).stroke(egui::Stroke::NONE).corner_radius(0.0).inner_margin(12.0);
+        return egui::Window::new(title)
+            .id(win_id)
+            .title_bar(false)
+            .collapsible(false)
+            .movable(false)
+            .resizable(false)
+            .anchor(egui::Align2::LEFT_TOP, egui::Vec2::ZERO)
+            .frame(frame);
+    }
+    egui::Window::new(title).id(win_id).collapsible(false).resizable(true).pivot(egui::Align2::CENTER_CENTER).default_pos(egui::pos2(480.0, 330.0))
+}
+
+/// Standalone mode, after every window has been drawn this frame: give the native window the
+/// title of the front dialog and resize it to that dialog. Returns the title, if any was drawn.
+pub fn fit_standalone(ctx: &egui::Context) -> Option<String> {
+    let drawn: Vec<(egui::Id, String)> = ctx.data_mut(|d| d.remove_temp(egui::Id::unique(STANDALONE_DRAWN))).unwrap_or_default();
+    let (id, title) = drawn.last()?.clone();
+    ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+    if let Some(rect) = ctx.memory(|m| m.area_rect(id)) {
+        let want = rect.size().max(STANDALONE_MIN).ceil();
+        let have = ctx.content_rect().size();
+        // A dialog takes a few frames to lay itself out; fit only once its size has settled.
+        let (seen_id, steady_id) = (egui::Id::unique("ac-standalone-seen"), egui::Id::unique("ac-standalone-steady"));
+        let steady = ctx.data_mut(|d| {
+            let same = d.get_temp::<egui::Vec2>(seen_id) == Some(want);
+            d.insert_temp(seen_id, want);
+            let n = if same { d.get_temp::<u32>(steady_id).unwrap_or(0) + 1 } else { 0 };
+            d.insert_temp(steady_id, n);
+            n
+        });
+        let sent_id = egui::Id::unique("ac-standalone-size");
+        if steady >= 2 && (want - have).abs().max_elem() > 1.0 && ctx.data(|d| d.get_temp::<egui::Vec2>(sent_id)) != Some(want) {
+            // The window is fixed-size (min = max), and some compositors (Hyprland) resize such a
+            // window only by its limits. Move them in an order that keeps min <= max at each step.
+            ctx.data_mut(|d| d.insert_temp(sent_id, want));
+            ctx.send_viewport_cmd(egui::ViewportCommand::MaxInnerSize(want.max(have)));
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(want));
+            ctx.send_viewport_cmd(egui::ViewportCommand::MaxInnerSize(want));
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(want));
+        }
+    }
+    Some(title)
 }
 
 /// A row of tabs; returns the chosen index.
@@ -288,5 +351,36 @@ mod tests {
             failures.push(e);
         }
         assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn standalone_dialog_is_the_window_itself() {
+        let ctx = egui::Context::default();
+        let mut app = App::new(&ctx, Launch::default());
+        set_standalone(&ctx, true);
+        let id = egui::Id::unique("ac-add");
+        let mut title = None;
+        let mut commands = Vec::new();
+        for _ in 0..5 {
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640.0, 480.0))), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| {
+                let ctx = ui.ctx().clone();
+                let mut d = add::AddDialog::new(&app, vec![PathBuf::from("/tmp/a.txt")]);
+                d.show(&mut app, &ctx);
+                title = fit_standalone(&ctx);
+            });
+            out.textures_delta.clear();
+            for vp in out.viewport_output.values() {
+                commands.extend(vp.commands.iter().cloned());
+            }
+        }
+        // Pinned to the top left corner of the native window, not floating in the middle of it.
+        let rect = ctx.memory(|m| m.area_rect(id)).expect("the dialog was drawn");
+        assert_eq!(rect.min, egui::Pos2::ZERO);
+        // The native window carries the dialog's title and is resized to the dialog.
+        let title = title.expect("a standalone dialog names the window");
+        assert!(!title.is_empty());
+        assert!(commands.iter().any(|c| matches!(c, egui::ViewportCommand::Title(t) if *t == title)));
+        assert!(commands.iter().any(|c| matches!(c, egui::ViewportCommand::InnerSize(_))));
     }
 }

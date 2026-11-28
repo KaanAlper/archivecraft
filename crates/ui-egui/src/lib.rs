@@ -66,8 +66,9 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Launch, Stri
 fn native_options(launch: &Launch) -> eframe::NativeOptions {
     let scripted = launch.screenshot.is_some() || launch.self_test.is_some();
     let (size, min_size) = match &launch.action {
-        Some(LaunchAction::AddDialog(_) | LaunchAction::ExtractDialog(_) | LaunchAction::Convert(_)) => ([700.0, 540.0], [440.0, 320.0]),
-        Some(LaunchAction::AddZip(_) | LaunchAction::ExtractHere(_) | LaunchAction::ExtractFolder(_) | LaunchAction::Test(_)) => ([440.0, 260.0], [380.0, 220.0]),
+        // Standalone dialogs: a first guess; the window is then fitted to the dialog it shows.
+        Some(LaunchAction::AddDialog(_) | LaunchAction::ExtractDialog(_) | LaunchAction::Convert(_)) => ([640.0, 480.0], [320.0, 200.0]),
+        Some(LaunchAction::AddZip(_) | LaunchAction::ExtractHere(_) | LaunchAction::ExtractFolder(_) | LaunchAction::Test(_)) => ([460.0, 320.0], [320.0, 200.0]),
         None => ([1000.0, 640.0], [640.0, 400.0]),
     };
     let mut viewport = egui::ViewportBuilder::default()
@@ -77,6 +78,8 @@ fn native_options(launch: &Launch) -> eframe::NativeOptions {
         .with_min_inner_size(min_size)
         .with_drag_and_drop(true);
     if launch.action.is_some() {
+        // A fixed-size window: tiling compositors float it like a dialog. The app still fits it
+        // to the dialog it shows (fit_standalone).
         viewport = viewport.with_resizable(false);
     }
     if scripted {

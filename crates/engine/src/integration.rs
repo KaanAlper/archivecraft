@@ -250,6 +250,16 @@ impl InstallOptions {
 
 const ARCHIVE_EXTS: &[&str] = &["zip", "jar", "7z", "tar", "gz", "tgz", "xz", "txz", "zst", "tzst", "rar", "iso", "001"];
 
+/// The program the file-manager entries should start. Inside an AppImage the running file lives
+/// in a temporary mount that disappears when the app quits, so the AppImage itself is used.
+pub fn launcher_exe() -> std::io::Result<PathBuf> {
+    pick_launcher(std::env::var_os("APPIMAGE").map(PathBuf::from), std::env::current_exe()?)
+}
+
+fn pick_launcher(appimage: Option<PathBuf>, current: PathBuf) -> std::io::Result<PathBuf> {
+    Ok(appimage.filter(|p| p.is_file()).unwrap_or(current))
+}
+
 fn quote(exe: &Path) -> String {
     let s = exe.display().to_string();
     if s.contains([' ', '"', '\'', '\\', '$', '`']) {
@@ -641,5 +651,16 @@ mod tests {
         let nautilus = fs::read_to_string(places.nautilus_extension()).unwrap();
         assert!(nautilus.contains("CASCADED = False") && nautilus.contains("MENU_ICONS = False"));
         assert!(nautilus.contains("--test") && nautilus.contains("--convert"));
+    }
+
+    #[test]
+    fn launcher_prefers_an_existing_appimage() {
+        let dir = tempfile::tempdir().unwrap();
+        let img = dir.path().join("ArchiveCraft.AppImage");
+        std::fs::write(&img, b"x").unwrap();
+        let cur = PathBuf::from("/tmp/.mount_abc/usr/bin/archivecraft");
+        assert_eq!(pick_launcher(Some(img.clone()), cur.clone()).unwrap(), img);
+        assert_eq!(pick_launcher(Some(dir.path().join("gone.AppImage")), cur.clone()).unwrap(), cur);
+        assert_eq!(pick_launcher(None, cur.clone()).unwrap(), cur);
     }
 }
