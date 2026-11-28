@@ -6,14 +6,16 @@ pub mod i18n;
 mod app;
 mod chrome;
 mod dialogs;
-#[cfg(any(target_os = "windows", target_os = "macos"))]
 mod dragout;
+mod foldersize;
 mod icons;
 mod jobs;
 mod rows;
 mod selftest;
 mod settings;
 mod state;
+#[cfg(target_os = "linux")]
+mod waydrag;
 
 pub use app::{Launch, LaunchAction};
 use archivecraft_engine::integration::{ARG_ADD_DIALOG, ARG_ADD_ZIP, ARG_CONVERT, ARG_EXTRACT_DIALOG, ARG_EXTRACT_FOLDER, ARG_EXTRACT_HERE, ARG_TEST};

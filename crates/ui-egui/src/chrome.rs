@@ -465,17 +465,31 @@ impl App {
     }
 
     fn header_cell(&mut self, ui: &mut Ui, label: &str, key: SortKey) {
-        let resp = ui.add(egui::Button::new(RichText::new(label).strong()).frame(false));
+        // The whole header box sorts, not only the word (a few pixels at the right edge are left
+        // to the column-resize handle).
+        let cell = ui.max_rect();
+        let rect = egui::Rect::from_min_max(cell.min, egui::pos2((cell.right() - 5.0).max(cell.left()), cell.bottom()));
+        let resp = ui.allocate_rect(rect, Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        let visuals = ui.visuals().clone();
+        if resp.hovered() {
+            ui.painter().rect_filled(rect, egui::CornerRadius::same(3), visuals.widgets.hovered.weak_bg_fill);
+        }
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let color = if resp.hovered() { visuals.strong_text_color() } else { visuals.text_color() };
+        let galley = ui.painter().layout_no_wrap(label.to_string(), font, color);
+        let text_pos = egui::pos2(rect.left() + 4.0, rect.center().y - galley.size().y / 2.0);
+        let text_right = text_pos.x + galley.size().x;
+        ui.painter().galley(text_pos, galley, color);
         if self.sort.key == key {
             // A small painted triangle: no font glyph needed.
-            let c = egui::pos2(resp.rect.right() + 8.0, resp.rect.center().y);
+            let c = egui::pos2(text_right + 8.0, rect.center().y);
             let (w, h) = (4.0, 3.5);
             let pts = if self.sort.ascending {
                 vec![egui::pos2(c.x - w, c.y + h), egui::pos2(c.x + w, c.y + h), egui::pos2(c.x, c.y - h)]
             } else {
                 vec![egui::pos2(c.x - w, c.y - h), egui::pos2(c.x + w, c.y - h), egui::pos2(c.x, c.y + h)]
             };
-            ui.painter().add(egui::Shape::convex_polygon(pts, ui.visuals().weak_text_color(), egui::Stroke::NONE));
+            ui.painter().add(egui::Shape::convex_polygon(pts, visuals.weak_text_color(), egui::Stroke::NONE));
         }
         if resp.clicked() {
             self.sort = if self.sort.key == key { Sort { key, ascending: !self.sort.ascending } } else { Sort { key, ascending: true } };
@@ -506,15 +520,28 @@ impl App {
         }
     }
 
-    fn row_icon(row: &Row) -> Icon {
-        if row.target == RowRef::Parent {
-            Icon::Up
+    /// The ".." row has no icon: the up arrow already sits in the path bar.
+    fn row_icon(row: &Row) -> Option<Icon> {
+        Some(if row.target == RowRef::Parent {
+            return None;
         } else if row.is_dir {
             Icon::Folder
         } else if row.is_archive {
             Icon::Archive
         } else {
             Icon::File
+        })
+    }
+
+    /// The row's icon, or the same empty space for the ".." row so names stay lined up.
+    fn show_row_icon(ui: &mut Ui, row: &Row) {
+        match Self::row_icon(row) {
+            Some(i) => {
+                icons::show(ui, i, 16.0);
+            }
+            None => {
+                ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+            }
         }
     }
 
@@ -612,7 +639,7 @@ impl App {
                 for (i, row) in rows.iter().enumerate() {
                     let resp = ui
                         .horizontal(|ui| {
-                            icons::show(ui, Self::row_icon(row), 16.0);
+                            Self::show_row_icon(ui, row);
                             ui.add(egui::Button::selectable(selected.contains(&i), list_text(&row.name, row.locked, underline_all)).frame_when_inactive(false).sense(Sense::click_and_drag()))
                         })
                         .inner;
@@ -627,14 +654,13 @@ impl App {
                     if resp.double_clicked() {
                         activated = Some(i);
                     }
-                    if resp.drag_started_by(egui::PointerButton::Primary) {
-                        if row.target != RowRef::Parent {
+                    if resp.drag_started_by(egui::PointerButton::Primary)
+                        && row.target != RowRef::Parent {
                             if !selected.contains(&i) {
                                 clicked = Some((i, Modifiers::NONE));
                             }
                             drag_start = true;
                         }
-                    }
                     if resp.secondary_clicked() && row.target != RowRef::Parent {
                         context = Some(i);
                     }
@@ -699,7 +725,7 @@ impl App {
                         let row = &rows[i];
                         tr.set_selected(selected.contains(&i));
                         tr.col(|ui| {
-                            icons::show(ui, Self::row_icon(row), 16.0);
+                            Self::show_row_icon(ui, row);
                             ui.add_space(4.0);
                             let ul = underline_all || (prefs.single_click_opens && prefs.underline == UnderlineMode::Hover && ui.rect_contains_pointer(ui.max_rect()));
                             ui.add(egui::Label::new(list_text(&row.name, row.locked, ul)).selectable(false).truncate());
@@ -931,6 +957,11 @@ impl App {
     /// Files dropped onto the window from outside.
     fn drops(&mut self, ctx: &egui::Context) {
         let (hover, dropped): (usize, Vec<PathBuf>) = ctx.input(|i| (i.raw.hovered_files.len(), i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect()));
+        // Our own drag passing back over the window is not a drop from outside: show nothing and
+        // ignore it, like a file manager does when you drag a file back over its own folder.
+        if crate::dragout::own_drag_active() || (!dropped.is_empty() && crate::dragout::is_own_drop(&dropped)) {
+            return;
+        }
         if hover > 0 {
             let screen = ctx.content_rect();
             let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("ac-drop")));
@@ -956,21 +987,33 @@ impl App {
         }
     }
 
-    /// Dragging items out of an open archive: a bar of places inside the window to drop them on
-    /// (every system), and on Windows and macOS a real drag to the file manager once the pointer
-    /// leaves the window.
+    /// Held button and pointer outside the window (or gone): time to hand the drag to the system.
+    fn pointer_left_window(&self, ui: &Ui) -> bool {
+        let screen = ui.ctx().content_rect().shrink(2.0);
+        ui.input(|i| i.pointer.primary_down() && i.pointer.latest_pos().is_none_or(|p| !screen.contains(p)))
+    }
+
+    /// The system now owns the drag; tell egui the button is up so its own drag ends cleanly.
+    fn release_egui_press(&mut self, pos: Option<egui::Pos2>) {
+        let pos = pos.unwrap_or_default();
+        self.inject.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+        self.inject.push(egui::Event::PointerGone);
+    }
+
+    /// Dragging items out of an open archive: a bar of places inside the window to drop them on,
+    /// and a real system drag (Windows, macOS, Linux on Wayland) once the pointer leaves the
+    /// window, so they can be dropped into a folder or another program.
     fn drag_out_bar(&mut self, ui: &mut Ui, frame: &eframe::Frame) {
         let Some(items) = self.drag_out.clone() else { return };
         let released = ui.input(|i| i.pointer.any_released());
         let pos = ui.ctx().pointer_latest_pos();
-        #[cfg(any(target_os = "windows", target_os = "macos"))]
-        if ui.input(|i| i.pointer.hover_pos().is_none() && i.pointer.primary_down()) {
+        if self.pointer_left_window(ui) && crate::dragout::available(frame) {
             self.drag_out = None;
-            crate::dragout::start(self, frame, items);
+            if crate::dragout::start(self, frame, items) {
+                self.release_egui_press(pos);
+            }
             return;
         }
-        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-        let _ = frame;
         let mut places: Vec<(String, PathBuf)> = Vec::new();
         if let Some(dir) = self.open_archive_view().and_then(|v| v.path.parent().map(PathBuf::from)) {
             places.push((tl!("Next to the archive"), dir));
@@ -1026,14 +1069,13 @@ impl App {
         let Some(paths) = self.drag_disk.clone() else { return };
         let released = ui.input(|i| i.pointer.any_released());
         let pos = ui.ctx().pointer_latest_pos();
-        #[cfg(any(target_os = "windows", target_os = "macos"))]
-        if ui.input(|i| i.pointer.hover_pos().is_none() && i.pointer.primary_down()) {
+        if self.pointer_left_window(ui) && crate::dragout::available(frame) {
             self.drag_disk = None;
-            crate::dragout::start_paths(self, frame, paths);
+            if crate::dragout::start_paths(self, frame, paths) {
+                self.release_egui_press(pos);
+            }
             return;
         }
-        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-        let _ = frame;
         if let Some(p) = pos {
             egui::Area::new(egui::Id::unique("ac-drag-pill")).fixed_pos(p + Vec2::new(14.0, 14.0)).order(egui::Order::Tooltip).interactable(false).show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
@@ -1152,6 +1194,7 @@ impl eframe::App for App {
 
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_job();
+        self.poll_folder_sizes();
         let now = web_time::Instant::now();
         let tick = self.prefs.tick(now);
         if let Some(due) = tick.next_deadline {
@@ -1167,6 +1210,18 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         craft_ui::shell::embed::before_ui(&ctx, frame);
+        #[cfg(target_os = "linux")]
+        if self.launch.screenshot.is_none() && self.launch.self_test.is_none() && crate::waydrag::pump(frame) {
+            // A drag is under way: keep answering the drop target's requests.
+            ctx.request_repaint_after(std::time::Duration::from_millis(16));
+        }
+        // Diagnostics: `ARCHIVECRAFT_DEBUG_DRAG=1` reports once whether dragging out can work here.
+        #[cfg(target_os = "linux")]
+        if self.frame_no == 5 && std::env::var_os("ARCHIVECRAFT_DEBUG_DRAG").is_some() {
+            let ok = crate::waydrag::available(frame);
+            crate::waydrag::pump(frame);
+            eprintln!("archivecraft: system drag-out {}", if ok { "available (Wayland data device)" } else { "not available (in-window drop bar only)" });
+        }
         self.frame_no += 1;
         for id in std::mem::take(&mut self.fired) {
             self.run_command(&id);

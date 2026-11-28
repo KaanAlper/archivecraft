@@ -190,8 +190,7 @@ mod tests {
         let id = egui::Id::unique(id_str);
         let mut sizes = Vec::new();
         for _ in 0..10 {
-            let mut input = egui::RawInput::default();
-            input.screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0)));
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
             let mut out = ctx.run_ui(input, |ui| {
                 let ctx = ui.ctx().clone();
                 draw(&mut app, &ctx);
@@ -200,11 +199,10 @@ mod tests {
             let sz = ctx.memory(|m| m.area_rect(id)).map(|r| r.size());
             sizes.push(sz);
         }
-        if let (Some(Some(f)), Some(Some(l))) = (sizes.get(2), sizes.last()) {
-            if (l.x - f.x).abs() >= 2.0 || (l.y - f.y).abs() >= 2.0 {
+        if let (Some(Some(f)), Some(Some(l))) = (sizes.get(2), sizes.last())
+            && ((l.x - f.x).abs() >= 2.0 || (l.y - f.y).abs() >= 2.0) {
                 return Some(format!("{name} grew! frame2={f:?} frame9={l:?}"));
             }
-        }
         None
     }
 

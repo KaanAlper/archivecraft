@@ -114,6 +114,8 @@ pub struct Hud {
 }
 
 pub struct App {
+    /// Background totals for the folders shown on disk.
+    pub folder_sizes: Option<crate::foldersize::FolderSizes>,
     pub prefs: SettingsStore<Prefs>,
     pub place: Place,
     pub rows: Vec<Row>,
@@ -203,6 +205,7 @@ impl App {
             last_extract: None,
             temp_views: Vec::new(),
             ctx: ctx.clone(),
+            folder_sizes: None,
         };
         app.refresh();
         for p in &launch.open {
@@ -285,6 +288,15 @@ impl App {
         rows::sort_rows(&mut self.rows, self.sort, prefs.archives_first);
         self.selected.clear();
         self.anchor = None;
+        // Folder sizes on disk are worked out in the background and filled in as they arrive.
+        self.folder_sizes = None;
+        if matches!(self.place, Place::Disk(_)) {
+            let folders: Vec<PathBuf> = self.rows.iter().filter(|r| r.is_dir).filter_map(|r| if let RowRef::Disk(p) = &r.target { Some(p.clone()) } else { None }).collect();
+            if !folders.is_empty() {
+                let ctx = self.ctx.clone();
+                self.folder_sizes = Some(crate::foldersize::FolderSizes::start(folders, move || ctx.request_repaint()));
+            }
+        }
         self.path_text = match &self.place {
             Place::Disk(d) => d.display().to_string(),
             Place::Archive(v) => v.path.display().to_string(),
@@ -654,6 +666,26 @@ impl App {
         }
         let threads = self.prefs.get().system.threads.max(1);
         self.spawn(JobKind::Bench, tl!("Measuring speed"), move |ctl| Outcome::Benched(bench::run(format, level, size_mb, threads, ctl)));
+    }
+
+    /// Put finished folder totals into the list (and keep the order if sorted by size).
+    pub fn poll_folder_sizes(&mut self) {
+        let Some(fs) = &self.folder_sizes else { return };
+        let got = fs.take();
+        if got.is_empty() {
+            return;
+        }
+        for (path, size) in got {
+            if let Some(r) = self.rows.iter_mut().find(|r| matches!(&r.target, RowRef::Disk(p) if *p == path)) {
+                r.size = Some(size);
+            }
+        }
+        if self.sort.key == rows::SortKey::Size {
+            let keep: Vec<RowRef> = self.selected_rows().into_iter().map(|r| r.target).collect();
+            let archives_first = self.prefs.get().list.archives_first;
+            rows::sort_rows(&mut self.rows, self.sort, archives_first);
+            self.selected = self.rows.iter().enumerate().filter(|(_, r)| keep.contains(&r.target)).map(|(i, _)| i).collect();
+        }
     }
 
     pub fn poll_job(&mut self) {

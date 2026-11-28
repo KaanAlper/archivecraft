@@ -24,6 +24,7 @@ pub struct FindDialog {
 }
 
 impl FindDialog {
+    #[cfg(test)]
     pub fn new(root: PathBuf) -> Self {
         Self::from_saved(root, &crate::settings::FindDefaults::default())
     }

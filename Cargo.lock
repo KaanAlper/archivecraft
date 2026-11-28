@@ -360,9 +360,12 @@ dependencies = [
  "egui",
  "egui_extras",
  "image",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "tempfile",
+ "wayland-backend",
+ "wayland-client",
  "web-time",
  "winit",
 ]

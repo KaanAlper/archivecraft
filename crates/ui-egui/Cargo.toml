@@ -39,3 +39,10 @@ winit = { workspace = true }
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
 # Dragging items out of the window to the file manager (not available with winit on Linux).
 drag = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Dragging items out of the window on Wayland (winit cannot start a system drag there).
+# Already in the tree through winit; the system backend shares the window's connection.
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+raw-window-handle = "0.6"

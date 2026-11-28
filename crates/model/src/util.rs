@@ -107,9 +107,71 @@ pub fn unique_path(path: &Path) -> PathBuf {
 }
 
 /// "1.4 MB" style, or exact digits with thin grouping.
+/// How numbers and dates are written for the person's language and region.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LocaleStyle {
+    /// Thousands separator: `,` (English), `.` (Turkish, German…), or a space (French, Russian…).
+    pub group: char,
+    /// Decimal mark: `.` or `,`.
+    pub decimal: char,
+    pub date: DateOrder,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DateOrder {
+    /// 2026-11-25
+    Iso,
+    /// 25.11.2026
+    DayDot,
+    /// 25/11/2026
+    DaySlash,
+    /// 11/25/2026
+    MonthSlash,
+}
+
+impl LocaleStyle {
+    pub const ENGLISH_ISO: LocaleStyle = LocaleStyle { group: ',', decimal: '.', date: DateOrder::Iso };
+
+    /// The style for a POSIX locale name such as `tr_TR.UTF-8`, `en_US`, `de_DE@euro`.
+    pub fn for_locale(name: &str) -> LocaleStyle {
+        let base = name.split(['.', '@']).next().unwrap_or("");
+        let lang = base.split(['_', '-']).next().unwrap_or("").to_ascii_lowercase();
+        let region = base.split(['_', '-']).nth(1).unwrap_or("").to_ascii_uppercase();
+        let (group, decimal) = match lang.as_str() {
+            "tr" | "de" | "es" | "it" | "pt" | "nl" | "id" | "da" | "el" | "ro" | "hr" | "sl" | "sr" | "vi" | "is" => ('.', ','),
+            "fr" | "ru" | "pl" | "cs" | "sk" | "sv" | "nb" | "nn" | "no" | "fi" | "hu" | "uk" | "bg" | "lt" | "lv" | "et" | "be" | "kk" => ('\u{202F}', ','),
+            _ => (',', '.'),
+        };
+        let date = match lang.as_str() {
+            "tr" | "de" | "ru" | "pl" | "cs" | "sk" | "fi" | "nb" | "nn" | "no" | "da" | "uk" | "bg" | "hr" | "sl" | "sr" | "ro" | "lv" | "et" | "be" | "kk" | "is" => DateOrder::DayDot,
+            "fr" | "es" | "it" | "pt" | "el" | "vi" | "id" => DateOrder::DaySlash,
+            "en" if region == "US" => DateOrder::MonthSlash,
+            "en" if ["GB", "AU", "NZ", "IE", "IN", "ZA"].contains(&region.as_str()) => DateOrder::DaySlash,
+            _ => DateOrder::Iso,
+        };
+        LocaleStyle { group, decimal, date }
+    }
+
+    /// This computer's style, from `LC_ALL`, then `LC_TIME`/`LC_NUMERIC`, then `LANG`.
+    pub fn system() -> LocaleStyle {
+        static STYLE: std::sync::OnceLock<LocaleStyle> = std::sync::OnceLock::new();
+        *STYLE.get_or_init(|| {
+            let get = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty() && v != "C" && v != "POSIX");
+            let numbers = get("LC_ALL").or_else(|| get("LC_NUMERIC")).or_else(|| get("LANG")).unwrap_or_default();
+            let dates = get("LC_ALL").or_else(|| get("LC_TIME")).or_else(|| get("LANG")).unwrap_or_default();
+            let n = LocaleStyle::for_locale(&numbers);
+            LocaleStyle { date: LocaleStyle::for_locale(&dates).date, ..n }
+        })
+    }
+}
+
 pub fn human_size(bytes: u64, exact: bool) -> String {
+    human_size_in(bytes, exact, LocaleStyle::system())
+}
+
+pub fn human_size_in(bytes: u64, exact: bool, style: LocaleStyle) -> String {
     if exact {
-        return group_digits(bytes);
+        return group_digits_in(bytes, style);
     }
     const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
     let mut v = bytes as f64;
@@ -118,15 +180,19 @@ pub fn human_size(bytes: u64, exact: bool) -> String {
         v /= 1024.0;
         u += 1;
     }
-    if u == 0 { format!("{bytes} B") } else { format!("{v:.1} {}", UNITS[u]) }
+    if u == 0 { format!("{bytes} B") } else { format!("{} {}", format!("{v:.1}").replace('.', &style.decimal.to_string()), UNITS[u]) }
 }
 
 pub fn group_digits(n: u64) -> String {
+    group_digits_in(n, LocaleStyle::system())
+}
+
+pub fn group_digits_in(n: u64, style: LocaleStyle) -> String {
     let s = n.to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
+            out.push(style.group);
         }
         out.push(c);
     }
@@ -155,9 +221,20 @@ pub fn parse_size(s: &str) -> Option<u64> {
 }
 
 pub fn format_time(t: Option<SystemTime>, seconds: bool) -> String {
+    format_time_in(t, seconds, LocaleStyle::system())
+}
+
+pub fn format_time_in(t: Option<SystemTime>, seconds: bool, style: LocaleStyle) -> String {
     let Some(t) = t else { return String::new() };
     let dt: chrono::DateTime<chrono::Local> = t.into();
-    if seconds { dt.format("%Y-%m-%d %H:%M:%S").to_string() } else { dt.format("%Y-%m-%d %H:%M").to_string() }
+    let date = match style.date {
+        DateOrder::Iso => "%Y-%m-%d",
+        DateOrder::DayDot => "%d.%m.%Y",
+        DateOrder::DaySlash => "%d/%m/%Y",
+        DateOrder::MonthSlash => "%m/%d/%Y",
+    };
+    let time = if seconds { "%H:%M:%S" } else { "%H:%M" };
+    dt.format(&format!("{date} {time}")).to_string()
 }
 
 pub fn unix_secs(t: SystemTime) -> u64 {
@@ -248,7 +325,15 @@ mod tests {
     fn sizes() {
         assert_eq!(parse_size("700m"), Some(700 * 1024 * 1024));
         assert_eq!(parse_size("1.5 KB"), Some(1536));
-        assert_eq!(group_digits(78483), "78,483");
-        assert_eq!(human_size(2048, false), "2.0 KB");
+        let en = LocaleStyle::ENGLISH_ISO;
+        assert_eq!(group_digits_in(78483, en), "78,483");
+        assert_eq!(human_size_in(2048, false, en), "2.0 KB");
+        let tr = LocaleStyle::for_locale("tr_TR.UTF-8");
+        assert_eq!(group_digits_in(78483, tr), "78.483");
+        assert_eq!(human_size_in(1638, false, tr), "1,6 KB");
+        assert_eq!(tr.date, DateOrder::DayDot);
+        assert_eq!(LocaleStyle::for_locale("en_US.UTF-8").date, DateOrder::MonthSlash);
+        assert_eq!(LocaleStyle::for_locale("en_GB").date, DateOrder::DaySlash);
+        assert_eq!(LocaleStyle::for_locale(""), en);
     }
 }
