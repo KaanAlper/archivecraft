@@ -6,10 +6,6 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
-[features]
-default = ["rar"]
-rar = ["archivecraft-engine/rar"]
-
 [dependencies]
 archivecraft-engine = { workspace = true }
 clap = { workspace = true }

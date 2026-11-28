@@ -10,7 +10,7 @@ pub enum Format {
     TarGz,
     TarXz,
     TarZst,
-    /// Read-only, and only when built with the `rar` feature.
+    /// Read-only.
     Rar,
     /// Read-only ISO-9660 disc image.
     Iso,
@@ -98,10 +98,6 @@ impl Format {
     pub fn supports_levels(self) -> bool {
         !matches!(self, Format::Tar | Format::Rar | Format::Iso)
     }
-    /// Whether this build can read the format at all.
-    pub fn readable(self) -> bool {
-        self != Format::Rar || cfg!(feature = "rar")
-    }
     pub fn is_tar_family(self) -> bool {
         matches!(self, Format::Tar | Format::TarGz | Format::TarXz | Format::TarZst)
     }
@@ -132,7 +128,7 @@ impl Format {
 /// Does this file name look like an archive we can open?
 pub fn looks_like_archive(name: &str) -> bool {
     match Format::from_name(name) {
-        Some(f) => f.readable(),
+        Some(_) => true,
         None => {
             let l = name.to_ascii_lowercase();
             l.ends_with(".001") && Format::from_name(&l[..l.len() - 4]).is_some()

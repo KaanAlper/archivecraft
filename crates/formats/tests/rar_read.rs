@@ -1,7 +1,6 @@
 //! RAR is read-only. To test reading without any RAR writer, this builds a minimal RAR 5
 //! archive (stored, uncompressed items) byte by byte from the published format description:
 //! signature, main header, file headers with data, end-of-archive header.
-#![cfg(feature = "rar")]
 
 use archivecraft_formats as formats;
 use archivecraft_model::Format;

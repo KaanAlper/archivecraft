@@ -330,8 +330,7 @@ impl PrefsDialog {
         ui.columns(2, |c| {
             group(&mut c[0], &tl!("Associate ArchiveCraft with"), |ui| {
                 ui.set_min_height(260.0);
-                let labels: Vec<&str> =
-                    integration::ASSOCIATIONS.iter().filter(|(l, _, _)| *l != "RAR" || cfg!(feature = "rar")).map(|(l, _, _)| *l).collect();
+                let labels: Vec<&str> = integration::ASSOCIATIONS.iter().map(|(l, _, _)| *l).collect();
                 egui::Grid::new("ac-assoc-grid").num_columns(2).spacing([18.0, 4.0]).show(ui, |ui| {
                     for (i, label) in labels.iter().enumerate() {
                         let mut on = self.defaults.iter().any(|d| d == label);

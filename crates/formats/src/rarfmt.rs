@@ -1,9 +1,6 @@
-//! RAR: read-only, and only with the `rar` feature (through the Apache-2.0 `rars` crate's
-//! reading API). ArchiveCraft never writes RAR.
+//! RAR: read-only, through the Apache-2.0 `rars` crate's reading API. ArchiveCraft never
+//! writes RAR.
 
-#![cfg_attr(not(feature = "rar"), allow(unused_imports))]
-
-#[cfg(feature = "rar")]
 use crate::conv::Ac;
 use crate::read::{VisitFn, Want};
 use crate::volumes;
@@ -12,21 +9,18 @@ use std::io;
 use std::path::Path;
 use std::time::SystemTime;
 
-// ---------------------------------------------------------------- RAR (optional, read-only)
+// ---------------------------------------------------------------- RAR (read-only)
 
-#[cfg(feature = "rar")]
 pub fn open(path: &Path, password: Option<&str>) -> Result<rars::Archive> {
     let pw = password.filter(|p| !p.is_empty()).map(|p| p.as_bytes());
     let opts = rars::ArchiveReadOptions::with_optional_password(pw);
     rars::ArchiveReader::read_reader_with_options(volumes::open_reader(path)?, opts).ac()
 }
 
-#[cfg(feature = "rar")]
 fn rar_time(t: Option<rars::Timestamp>) -> Option<SystemTime> {
     t.and_then(|t| archivecraft_model::util::from_unix_secs(t.unix_seconds()))
 }
 
-#[cfg(feature = "rar")]
 pub(crate) fn list(path: &Path, password: Option<&str>) -> Result<Listing> {
     let ar = open(path, password)?;
     let mut entries = Vec::new();
@@ -57,12 +51,6 @@ pub(crate) fn list(path: &Path, password: Option<&str>) -> Result<Listing> {
     })
 }
 
-#[cfg(not(feature = "rar"))]
-pub(crate) fn list(_: &Path, _: Option<&str>) -> Result<Listing> {
-    Err(Error::Unsupported("RAR support was not included in this build (feature \"rar\")".into()))
-}
-
-#[cfg(feature = "rar")]
 pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn) -> Result<()> {
     use std::cell::RefCell;
     use std::rc::Rc;
@@ -114,9 +102,4 @@ pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn)
         Some(e) => Err(e),
         None => Ok(()),
     }
-}
-
-#[cfg(not(feature = "rar"))]
-pub(crate) fn visit(_: &Path, _: Option<&str>, _: Want, _: VisitFn) -> Result<()> {
-    Err(Error::Unsupported("RAR support was not included in this build (feature \"rar\")".into()))
 }

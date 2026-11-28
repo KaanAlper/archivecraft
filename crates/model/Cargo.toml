@@ -10,7 +10,3 @@ rust-version.workspace = true
 chrono = { workspace = true }
 serde = { workspace = true }
 
-[features]
-default = []
-# Set by archivecraft-formats when RAR reading is built in.
-rar = []

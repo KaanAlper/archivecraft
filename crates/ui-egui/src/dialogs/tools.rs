@@ -384,8 +384,7 @@ pub fn keys_help() -> String {
 
 pub fn about_text() -> String {
     tf!(
-        "ArchiveCraft {v}\nAn open-source archive manager, written in Rust. Licensed MIT OR Apache-2.0.\nMakes and opens ZIP, 7z, tar, tar.gz, tar.xz and tar.zst{rar}.",
-        v = env!("CARGO_PKG_VERSION"),
-        rar = if cfg!(feature = "rar") { tl!("; opens RAR (read only)") } else { String::new() }
+        "ArchiveCraft {v}\nAn open-source archive manager, written in Rust. Licensed MIT OR Apache-2.0.\nMakes and opens ZIP, 7z, tar, tar.gz, tar.xz and tar.zst; opens RAR (read only).",
+        v = env!("CARGO_PKG_VERSION")
     )
 }

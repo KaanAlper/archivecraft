@@ -6,11 +6,6 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
-[features]
-default = ["rar"]
-# Extract-only RAR through the Apache-2.0 `rars` crate.
-rar = ["dep:rars", "archivecraft-model/rar"]
-
 [dependencies]
 archivecraft-model = { workspace = true }
 zip = { workspace = true }
@@ -19,7 +14,7 @@ lzma-rust2 = { workspace = true }
 tar = { workspace = true }
 flate2 = { workspace = true }
 ruzstd = { workspace = true }
-rars = { workspace = true, optional = true }
+rars = { workspace = true }
 chrono = { workspace = true }
 tempfile = { workspace = true }
 

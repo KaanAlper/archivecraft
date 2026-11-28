@@ -272,7 +272,7 @@ fn shell_quote(s: &str) -> String {
 }
 
 fn all_mimes() -> Vec<&'static str> {
-    ASSOCIATIONS.iter().filter(|(l, _, _)| *l != "RAR" || cfg!(feature = "rar")).flat_map(|(_, m, _)| m.iter().copied()).collect()
+    ASSOCIATIONS.iter().flat_map(|(_, m, _)| m.iter().copied()).collect()
 }
 
 fn write(path: &Path, text: &str, executable: bool, written: &mut Vec<PathBuf>) -> Result<()> {
@@ -383,7 +383,7 @@ pub fn install_with_options(exe: &Path, places: &Places, targets: Targets, opts:
             .collect();
         let exclude_mimes: Vec<&str> = ASSOCIATIONS
             .iter()
-            .filter(|(l, _, exts)| (*l != "RAR" || cfg!(feature = "rar")) && !exts.iter().any(|e| always_exts.iter().any(|ae| ae == e)))
+            .filter(|(_, _, exts)| !exts.iter().any(|e| always_exts.iter().any(|ae| ae == e)))
             .flat_map(|(_, m, _)| m.iter().copied())
             .collect();
         let pack_actions: Vec<&Action> = active.iter().copied().filter(|a| !a.archives_only).collect();

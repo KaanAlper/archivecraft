@@ -1168,10 +1168,8 @@ impl App {
         d.directory = dir.or_else(|| Some(self.disk_dir()));
         d.file_name = name;
         if archives_only {
-            let mut exts: Vec<String> = ["zip", "7z", "tar", "gz", "tgz", "xz", "txz", "zst", "tzst", "001"].iter().map(|s| s.to_string()).collect();
-            if cfg!(feature = "rar") {
-                exts.push("rar".into());
-            }
+            let exts: Vec<String> =
+                ["zip", "7z", "tar", "gz", "tgz", "xz", "txz", "zst", "tzst", "rar", "001"].iter().map(|s| s.to_string()).collect();
             d.filters = vec![craft_dialogs::Filter { name: tl!("Archives"), extensions: exts }];
         }
         self.files.ask(d, pick);

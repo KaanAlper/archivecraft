@@ -14,9 +14,6 @@ pub type VisitFn<'a> = &'a mut dyn FnMut(&Entry, &mut dyn Read) -> Result<()>;
 
 pub fn detect(path: &Path) -> Result<Format> {
     let f = crate::detect::detect(path).ok_or_else(|| Error::Unsupported(format!("{} is not an archive this program knows", path.display())))?;
-    if !f.readable() {
-        return Err(Error::Unsupported("RAR support was not included in this build (feature \"rar\")".into()));
-    }
     Ok(f)
 }
 

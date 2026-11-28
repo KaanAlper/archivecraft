@@ -19,7 +19,6 @@ impl<T> Ac<T> for Result<T, sevenz_rust2::Error> {
     }
 }
 
-#[cfg(feature = "rar")]
 impl<T> Ac<T> for Result<T, rars::Error> {
     fn ac(self) -> Result<T, Error> {
         self.map_err(rar_err)
@@ -65,7 +64,6 @@ pub(crate) fn sevenz_err(e: sevenz_rust2::Error) -> Error {
     }
 }
 
-#[cfg(feature = "rar")]
 pub(crate) fn rar_err(e: rars::Error) -> Error {
     {
         use rars::ErrorKind as K;

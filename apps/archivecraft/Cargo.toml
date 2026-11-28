@@ -7,9 +7,5 @@ license.workspace = true
 rust-version.workspace = true
 default-run = "archivecraft"
 
-[features]
-default = ["rar"]
-rar = ["archivecraft-ui-egui/rar"]
-
 [dependencies]
 archivecraft-ui-egui = { workspace = true }
