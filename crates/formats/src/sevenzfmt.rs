@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 use std::time::SystemTime;
 
 // ---------------------------------------------------------------- 7z
@@ -60,12 +60,7 @@ pub(crate) fn list(path: &Path, password: Option<&str>) -> Result<Listing> {
             }
         }
     }
-    let entries = ar
-        .files
-        .iter()
-        .enumerate()
-        .map(|(i, e)| sevenz_entry(e, ar.is_file_encrypted(i)))
-        .collect();
+    let entries = ar.files.iter().enumerate().map(|(i, e)| sevenz_entry(e, ar.is_file_encrypted(i))).collect();
     // We could only read the names with a password if the names themselves are locked.
     let names_encrypted = password.is_some_and(|p| !p.is_empty()) && {
         let r = volumes::open_reader(path)?;
@@ -118,7 +113,6 @@ pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn)
         if password.is_some() && matches!(e, Error::Corrupt(_)) && encrypted.iter().any(|x| *x) { Error::WrongPassword } else { e }
     })
 }
-
 
 // ---------------------------------------------------------------- 7z
 
@@ -203,7 +197,15 @@ impl Sink for SevenZSink {
         Ok(())
     }
 
-    fn add_path(&mut self, name: &str, path: &Path, mtime: Option<SystemTime>, mode: Option<u32>, store: bool, ctl: &archivecraft_model::Ctl) -> Result<()> {
+    fn add_path(
+        &mut self,
+        name: &str,
+        path: &Path,
+        mtime: Option<SystemTime>,
+        mode: Option<u32>,
+        store: bool,
+        ctl: &archivecraft_model::Ctl,
+    ) -> Result<()> {
         if self.solid {
             ctl.add_bytes(std::fs::metadata(path).map(|m| m.len()).unwrap_or(0));
             self.queued.push((Self::entry(name, mtime, false), Some(path.to_path_buf())));
@@ -218,9 +220,8 @@ impl Sink for SevenZSink {
     fn finish(mut self: Box<Self>) -> Result<()> {
         if self.solid {
             let queued = std::mem::take(&mut self.queued);
-            let (mut with_data, mut without): (Vec<_>, Vec<_>) = queued.into_iter().partition(|(_, p)| {
-                p.as_ref().is_some_and(|p| std::fs::metadata(p).map(|m| m.len() > 0).unwrap_or(false))
-            });
+            let (mut with_data, mut without): (Vec<_>, Vec<_>) =
+                queued.into_iter().partition(|(_, p)| p.as_ref().is_some_and(|p| std::fs::metadata(p).map(|m| m.len() > 0).unwrap_or(false)));
             for (e, _) in without.drain(..) {
                 self.w.push_archive_entry::<File>(e, None).ac()?;
             }
@@ -240,4 +241,3 @@ impl Sink for SevenZSink {
         Ok(())
     }
 }
-

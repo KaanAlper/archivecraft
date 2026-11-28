@@ -1,13 +1,13 @@
 //! Smaller windows: confirmations, selection by pattern, repair, convert, recovery data, speed
 //! test and bookmarks.
 
-use super::{group, ok_cancel, window, Flow};
+use super::{Flow, group, ok_cancel, window};
 use crate::rows::RowRef;
 use crate::state::{App, Pick};
 use crate::{tf, tl};
 use archivecraft_engine::bench::BenchResult;
 use archivecraft_engine::model::util::{human_size, wildcard};
-use archivecraft_engine::model::{format::LEVELS, CreateOptions, Format};
+use archivecraft_engine::model::{CreateOptions, Format, format::LEVELS};
 use std::path::PathBuf;
 
 pub enum ConfirmWhat {
@@ -127,7 +127,14 @@ impl RepairDialog {
             ui.label(tl!("Put the repaired archive in"));
             super::text_row(ui, &mut self.out, None, |ui, out| {
                 if ui.button(tl!("Browse…")).clicked() {
-                    app.pick(Pick::RepairOut, craft_dialogs::Kind::Folder, tl!("Where should the repaired archive go?"), Some(PathBuf::from(out)), None, false);
+                    app.pick(
+                        Pick::RepairOut,
+                        craft_dialogs::Kind::Folder,
+                        tl!("Where should the repaired archive go?"),
+                        Some(PathBuf::from(out)),
+                        None,
+                        false,
+                    );
                 }
             });
             group(ui, &tl!("Treat the damaged file as"), |ui| {
@@ -180,11 +187,14 @@ impl ConvertDialog {
                         ui.radio_value(&mut self.format, f, tl!(f.label()));
                     }
                 });
-                egui::ComboBox::from_id_salt("ac-conv-level").selected_text(tl!(archivecraft_engine::model::format::level_name(self.level))).show_ui(ui, |ui| {
-                    for (l, n) in LEVELS {
-                        ui.selectable_value(&mut self.level, l, n);
-                    }
-                });
+                egui::ComboBox::from_id_salt("ac-conv-level").selected_text(tl!(archivecraft_engine::model::format::level_name(self.level))).show_ui(
+                    ui,
+                    |ui| {
+                        for (l, n) in LEVELS {
+                            ui.selectable_value(&mut self.level, l, n);
+                        }
+                    },
+                );
                 ui.add_enabled_ui(self.format.supports_password(), |ui| {
                     ui.horizontal(|ui| {
                         ui.label(tl!("Password (optional)"));
@@ -224,7 +234,10 @@ impl RecoveryDialog {
         egui::Modal::new(egui::Id::unique("ac-recovery")).show(ctx, |ui| {
             ui.set_width(400.0);
             ui.heading(tl!("Add recovery data"));
-            ui.label(tf!("PAR2 files are written next to {n}. With them, Repair can rebuild damaged parts.", n = self.archive.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()));
+            ui.label(tf!(
+                "PAR2 files are written next to {n}. With them, Repair can rebuild damaged parts.",
+                n = self.archive.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+            ));
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(&mut self.percent).range(1..=100).suffix(" %"));
                 ui.label(tl!("of the archive's size"));
@@ -264,11 +277,13 @@ impl BenchWindow {
                 }
             });
             ui.horizontal(|ui| {
-                egui::ComboBox::from_id_salt("ac-bench-level").selected_text(tl!(archivecraft_engine::model::format::level_name(self.level))).show_ui(ui, |ui| {
-                    for (l, n) in LEVELS {
-                        ui.selectable_value(&mut self.level, l, n);
-                    }
-                });
+                egui::ComboBox::from_id_salt("ac-bench-level")
+                    .selected_text(tl!(archivecraft_engine::model::format::level_name(self.level)))
+                    .show_ui(ui, |ui| {
+                        for (l, n) in LEVELS {
+                            ui.selectable_value(&mut self.level, l, n);
+                        }
+                    });
                 ui.add(egui::DragValue::new(&mut self.size_mb).range(1..=1024).suffix(" MB"));
                 if ui.add_enabled(app.job.is_none(), egui::Button::new(tl!("Run"))).clicked() {
                     app.start_bench(self.format, self.level, self.size_mb);

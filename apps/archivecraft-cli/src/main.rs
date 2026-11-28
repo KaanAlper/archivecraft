@@ -4,7 +4,7 @@ use archivecraft_engine::model::util::{human_size, parse_patterns, parse_size};
 use archivecraft_engine::model::{
     Answer, CreateOptions, Ctl, ExtractOptions, ExtractPaths, ExtractUpdate, Format, Overwrite, PathMode, Question, Severity, TimeFilter, UpdateMode,
 };
-use archivecraft_engine::{find, formats, ops, repair, Error};
+use archivecraft_engine::{Error, find, formats, ops, repair};
 use clap::{Parser, Subcommand, ValueEnum};
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -12,7 +12,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 #[derive(Parser)]
-#[command(name = "archivecraft-cli", version, about = "Create, list, test, unpack and repair archives (ZIP, 7z, tar, tar.gz, tar.xz, tar.zst; RAR read-only when built with it).")]
+#[command(
+    name = "archivecraft-cli",
+    version,
+    about = "Create, list, test, unpack and repair archives (ZIP, 7z, tar, tar.gz, tar.xz, tar.zst; RAR read-only when built with it)."
+)]
 struct Cli {
     /// Never ask questions; use the defaults (skip existing files, fail on missing passwords).
     #[arg(long, global = true)]
@@ -409,7 +413,13 @@ fn run(cli: Cli) -> Result<usize, Error> {
             };
             let c = ctl(interactive);
             let r = ops::create(&inputs, &archive, &o, &c)?;
-            println!("{} item(s) added, {} kept, {} removed → {}", r.added, r.kept, r.removed, r.parts.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", "));
+            println!(
+                "{} item(s) added, {} kept, {} removed → {}",
+                r.added,
+                r.kept,
+                r.removed,
+                r.parts.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ")
+            );
             for f in &r.recovery_files {
                 println!("recovery data: {}", f.display());
             }
@@ -426,9 +436,20 @@ fn run(cli: Cli) -> Result<usize, Error> {
                 let packed = e.packed.filter(|_| !e.is_dir).map(|p| human_size(p, bytes)).unwrap_or_default();
                 let crc = e.crc.map(|c| format!("{c:08X}")).unwrap_or_default();
                 let lock = if e.encrypted { "*" } else { "" };
-                println!("{size:>14} {packed:>14}  {:16}  {crc:8}  {}{lock}", archivecraft_engine::model::util::format_time(e.modified, false), e.path);
+                println!(
+                    "{size:>14} {packed:>14}  {:16}  {crc:8}  {}{lock}",
+                    archivecraft_engine::model::util::format_time(e.modified, false),
+                    e.path
+                );
             }
-            println!("{} file(s), {} folder(s), {} unpacked, {} on disk ({}%)", l.file_count(), l.folder_count(), human_size(l.total_size(), bytes), human_size(l.archive_size, bytes), l.ratio_percent());
+            println!(
+                "{} file(s), {} folder(s), {} unpacked, {} on disk ({}%)",
+                l.file_count(),
+                l.folder_count(),
+                human_size(l.total_size(), bytes),
+                human_size(l.archive_size, bytes),
+                l.ratio_percent()
+            );
             Ok(0)
         }
         Cmd::Test { archive, password } => {
@@ -487,7 +508,16 @@ fn run(cli: Cli) -> Result<usize, Error> {
             println!("  packed        {} bytes", human_size(l.packed_size(), true));
             println!("  on disk       {} bytes in {} part(s)", human_size(l.archive_size, true), l.volumes);
             println!("  ratio         {}%", l.ratio_percent());
-            println!("  locked        {}", if l.names_encrypted { "items and names" } else if l.any_encrypted() { "items" } else { "no" });
+            println!(
+                "  locked        {}",
+                if l.names_encrypted {
+                    "items and names"
+                } else if l.any_encrypted() {
+                    "items"
+                } else {
+                    "no"
+                }
+            );
             println!("  solid         {}", if l.solid { "yes" } else { "no" });
             println!("  comment       {}", l.comment.as_deref().unwrap_or("none"));
             println!("  recovery data {}", if archivecraft_engine::par2::find_for(&archive).is_some() { "yes" } else { "no" });
@@ -581,13 +611,25 @@ fn run(cli: Cli) -> Result<usize, Error> {
                 }
             }
             let t = integration::installed(&places);
-            println!("installed: menu entry {}, Nautilus {}, Dolphin {}, Nemo {}, Thunar {}", t.desktop_entry, t.nautilus, t.dolphin, t.nemo, t.thunar);
+            println!(
+                "installed: menu entry {}, Nautilus {}, Dolphin {}, Nemo {}, Thunar {}",
+                t.desktop_entry, t.nautilus, t.dolphin, t.nemo, t.thunar
+            );
             Ok(0)
         }
         Cmd::Bench { format, level, size_mb } => {
             let c = Ctl::new();
             let r = archivecraft_engine::bench::run(format.into(), level, size_mb, archivecraft_engine::model::default_threads(), &c)?;
-            println!("{} level {}: packs at {:.1} MB/s, unpacks at {:.1} MB/s, {} → {} ({:.0}%)", r.format.label(), r.level, r.pack_speed, r.unpack_speed, human_size(r.input, false), human_size(r.output, false), r.output as f64 * 100.0 / r.input as f64);
+            println!(
+                "{} level {}: packs at {:.1} MB/s, unpacks at {:.1} MB/s, {} → {} ({:.0}%)",
+                r.format.label(),
+                r.level,
+                r.pack_speed,
+                r.unpack_speed,
+                human_size(r.input, false),
+                human_size(r.output, false),
+                r.output as f64 * 100.0 / r.input as f64
+            );
             Ok(0)
         }
     }

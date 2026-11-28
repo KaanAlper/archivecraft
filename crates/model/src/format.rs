@@ -18,14 +18,7 @@ pub enum Format {
 
 impl Format {
     /// Formats this program can write.
-    pub const WRITABLE: [Format; 6] = [
-        Format::Zip,
-        Format::SevenZ,
-        Format::Tar,
-        Format::TarGz,
-        Format::TarXz,
-        Format::TarZst,
-    ];
+    pub const WRITABLE: [Format; 6] = [Format::Zip, Format::SevenZ, Format::Tar, Format::TarGz, Format::TarXz, Format::TarZst];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -132,10 +125,7 @@ impl Format {
             (".jar", Format::Zip),
             (".iso", Format::Iso),
         ];
-        pairs
-            .iter()
-            .find(|(ext, _)| lower.ends_with(ext))
-            .map(|(_, f)| *f)
+        pairs.iter().find(|(ext, _)| lower.ends_with(ext)).map(|(_, f)| *f)
     }
 }
 
@@ -151,22 +141,10 @@ pub fn looks_like_archive(name: &str) -> bool {
 }
 
 /// Compression level names shown to people. Levels go 0 (store) to 9 (smallest).
-pub const LEVELS: [(u32, &str); 6] = [
-    (0, "Store only"),
-    (1, "Quickest"),
-    (3, "Quick"),
-    (5, "Balanced"),
-    (7, "Strong"),
-    (9, "Strongest"),
-];
+pub const LEVELS: [(u32, &str); 6] = [(0, "Store only"), (1, "Quickest"), (3, "Quick"), (5, "Balanced"), (7, "Strong"), (9, "Strongest")];
 
 pub fn level_name(level: u32) -> &'static str {
-    LEVELS
-        .iter()
-        .rev()
-        .find(|(l, _)| *l <= level)
-        .map(|(_, n)| *n)
-        .unwrap_or("Store only")
+    LEVELS.iter().rev().find(|(l, _)| *l <= level).map(|(_, n)| *n).unwrap_or("Store only")
 }
 
 #[cfg(test)]

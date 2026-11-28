@@ -65,7 +65,14 @@ impl Wizard {
                 ui.add_space(10.0);
                 super::text_row(ui, &mut self.archive, None, |ui, _| {
                     if ui.button(tl!("Browse…")).clicked() {
-                        app.pick(Pick::WizardNewArchive, craft_dialogs::Kind::Save, tl!("Name the new archive"), None, Some("archive.zip".into()), false);
+                        app.pick(
+                            Pick::WizardNewArchive,
+                            craft_dialogs::Kind::Save,
+                            tl!("Name the new archive"),
+                            None,
+                            Some("archive.zip".into()),
+                            false,
+                        );
                     }
                 });
             }

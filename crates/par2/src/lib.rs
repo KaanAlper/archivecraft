@@ -209,11 +209,7 @@ fn slice_count(len: u64, slice: u64) -> u64 {
 fn base_name(paths: &[PathBuf]) -> PathBuf {
     let first = &paths[0];
     let s = first.to_string_lossy().to_string();
-    if archivecraft_model::util::is_first_volume(first) {
-        PathBuf::from(archivecraft_model::util::strip_volume_suffix(&s))
-    } else {
-        first.clone()
-    }
+    if archivecraft_model::util::is_first_volume(first) { PathBuf::from(archivecraft_model::util::strip_volume_suffix(&s)) } else { first.clone() }
 }
 
 /// The index file for an archive, if recovery data exists.
@@ -386,7 +382,12 @@ fn parse_into(data: &[u8], set: &mut Set) {
                 }
                 k if k == T_IFSC && body.len() >= 16 => {
                     let id: [u8; 16] = body[0..16].try_into().unwrap();
-                    let list = body[16..].as_chunks::<20>().0.iter().map(|c| (c[0..16].try_into().unwrap(), u32::from_le_bytes(c[16..20].try_into().unwrap()))).collect();
+                    let list = body[16..]
+                        .as_chunks::<20>()
+                        .0
+                        .iter()
+                        .map(|c| (c[0..16].try_into().unwrap(), u32::from_le_bytes(c[16..20].try_into().unwrap())))
+                        .collect();
                     set.checks.insert(id, list);
                 }
                 k if k == T_RECV && body.len() >= 4 => {

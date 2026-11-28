@@ -94,7 +94,6 @@ pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn)
     Ok(())
 }
 
-
 // ---------------------------------------------------------------- ZIP
 
 pub(crate) struct ZipSink {
@@ -229,4 +228,3 @@ pub fn salvage(archive: &std::path::Path, sink: &mut dyn Sink, ctl: &archivecraf
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
-

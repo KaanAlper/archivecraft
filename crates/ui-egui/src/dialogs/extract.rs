@@ -2,7 +2,7 @@
 //! with files already there, keep broken files, folder names, removing the archive afterwards,
 //! and one folder per archive.
 
-use super::{group, ok_cancel, tabs, window, Flow};
+use super::{Flow, group, ok_cancel, tabs, window};
 use crate::state::{App, Pick};
 use crate::{tf, tl};
 use archivecraft_engine::model::{ExtractPaths, ExtractUpdate, Overwrite};
@@ -72,7 +72,11 @@ impl ExtractDialog {
             .entry(dir.to_path_buf())
             .or_insert_with(|| {
                 let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
-                    .map(|rd| rd.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_dir() && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'))).collect())
+                    .map(|rd| {
+                        rd.filter_map(|e| e.ok().map(|e| e.path()))
+                            .filter(|p| p.is_dir() && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')))
+                            .collect()
+                    })
                     .unwrap_or_default();
                 v.sort();
                 v
@@ -116,7 +120,9 @@ impl ExtractDialog {
             ui.horizontal(|ui| {
                 ui.label(tl!("Name of the new folder:"));
                 let r = ui.text_edit_singleline(name);
-                if (ui.button(tl!("Create")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))) && !name.trim().is_empty() {
+                if (ui.button(tl!("Create")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))))
+                    && !name.trim().is_empty()
+                {
                     let p = PathBuf::from(&self.dest).join(name.trim());
                     match std::fs::create_dir_all(&p) {
                         Ok(()) => {
@@ -199,7 +205,12 @@ impl ExtractDialog {
             });
         });
         ui.add_space(6.0);
-        ui.label(egui::RichText::new(tl!("Safety: names that would leave the destination (absolute paths, \"..\") are always refused, and links are never followed.")).weak());
+        ui.label(
+            egui::RichText::new(tl!(
+                "Safety: names that would leave the destination (absolute paths, \"..\") are always refused, and links are never followed."
+            ))
+            .weak(),
+        );
     }
 
     fn options(&mut self, ui: &mut egui::Ui) {

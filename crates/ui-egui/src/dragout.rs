@@ -47,7 +47,8 @@ pub fn available(frame: &eframe::Frame) -> bool {
 fn system_drag(frame: &eframe::Frame, paths: Vec<PathBuf>) -> Result<(), String> {
     #[cfg(any(target_os = "windows", target_os = "macos"))]
     {
-        drag::start_drag(frame, drag::DragItem::Files(paths), drag::Image::Raw(preview_png()), |_, _| {}, drag::Options::default()).map_err(|e| format!("{e:?}"))
+        drag::start_drag(frame, drag::DragItem::Files(paths), drag::Image::Raw(preview_png()), |_, _| {}, drag::Options::default())
+            .map_err(|e| format!("{e:?}"))
     }
     #[cfg(target_os = "linux")]
     {

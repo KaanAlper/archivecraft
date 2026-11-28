@@ -256,7 +256,12 @@ pub struct Security {
 
 impl Default for Security {
     fn default() -> Self {
-        Security { block_types: false, blocked_patterns: "*.exe *.com *.bat *.cmd *.scr *.msi *.lnk *.desktop".into(), default_overwrite: Overwrite::Ask, wipe_temp: WipeTemp::Never }
+        Security {
+            block_types: false,
+            blocked_patterns: "*.exe *.com *.bat *.cmd *.scr *.msi *.lnk *.desktop".into(),
+            default_overwrite: Overwrite::Ask,
+            wipe_temp: WipeTemp::Never,
+        }
     }
 }
 

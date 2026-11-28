@@ -49,9 +49,7 @@ impl Targets {
 
 /// The file managers found on this computer (and always the app menu entry).
 pub fn detect() -> Targets {
-    let has = |name: &str| {
-        std::env::var_os("PATH").is_some_and(|paths| std::env::split_paths(&paths).any(|d| d.join(name).is_file()))
-    };
+    let has = |name: &str| std::env::var_os("PATH").is_some_and(|paths| std::env::split_paths(&paths).any(|d| d.join(name).is_file()));
     Targets { desktop_entry: true, nautilus: has("nautilus"), dolphin: has("dolphin"), nemo: has("nemo"), thunar: has("thunar") }
 }
 
@@ -274,11 +272,7 @@ fn shell_quote(s: &str) -> String {
 }
 
 fn all_mimes() -> Vec<&'static str> {
-    ASSOCIATIONS
-        .iter()
-        .filter(|(l, _, _)| *l != "RAR" || cfg!(feature = "rar"))
-        .flat_map(|(_, m, _)| m.iter().copied())
-        .collect()
+    ASSOCIATIONS.iter().filter(|(l, _, _)| *l != "RAR" || cfg!(feature = "rar")).flat_map(|(_, m, _)| m.iter().copied()).collect()
 }
 
 fn write(path: &Path, text: &str, executable: bool, written: &mut Vec<PathBuf>) -> Result<()> {
@@ -357,10 +351,7 @@ pub fn install_with_options(exe: &Path, places: &Places, targets: Targets, opts:
     }
     if targets.nautilus {
         let py_list = |items: &[(&str, &str, &str)]| {
-            let inner: Vec<String> = items
-                .iter()
-                .map(|(k, l, a)| format!("(\"{}\", \"{}\", \"{}\")", k, l.replace('"', "\\\""), a))
-                .collect();
+            let inner: Vec<String> = items.iter().map(|(k, l, a)| format!("(\"{}\", \"{}\", \"{}\")", k, l.replace('"', "\\\""), a)).collect();
             format!("[{}]", inner.join(", "))
         };
         let pack_items: Vec<(&str, &str, &str)> = active.iter().filter(|a| !a.archives_only).map(|a| (a.id, a.label, a.arg)).collect();
@@ -432,7 +423,10 @@ pub fn install_with_options(exe: &Path, places: &Places, targets: Targets, opts:
         let icon_line = if opts.menu_icons { "Icon-Name=archivecraft\n" } else { "" };
         for a in &active {
             let ext = if a.archives_only { ARCHIVE_EXTS.join(";") } else { "any".into() };
-            let t = format!("[Nemo Action]\nName={}\nComment=ArchiveCraft\nExec={cmd} {} %F\n{icon_line}Selection=notnone\nExtensions={ext};\n", a.label, a.arg);
+            let t = format!(
+                "[Nemo Action]\nName={}\nComment=ArchiveCraft\nExec={cmd} {} %F\n{icon_line}Selection=notnone\nExtensions={ext};\n",
+                a.label, a.arg
+            );
             write(&places.nemo().join(format!("archivecraft-{}.nemo_action", a.id)), &t, false, &mut written)?;
         }
     }
@@ -445,7 +439,11 @@ pub fn install_with_options(exe: &Path, places: &Places, targets: Targets, opts:
         let icon_xml = if opts.menu_icons { "\t<icon>archivecraft</icon>\n" } else { "" };
         for a in &active {
             let patterns = if a.archives_only { ARCHIVE_EXTS.iter().map(|e| format!("*.{e}")).collect::<Vec<_>>().join(";") } else { "*".into() };
-            let kinds = if a.archives_only { "<other-files/>" } else { "<directories/><audio-files/><image-files/><other-files/><text-files/><video-files/>" };
+            let kinds = if a.archives_only {
+                "<other-files/>"
+            } else {
+                "<directories/><audio-files/><image-files/><other-files/><text-files/><video-files/>"
+            };
             block.push_str(&format!(
                 "<action>\n{icon_xml}\t<name>{}</name>\n\t<unique-id>archivecraft-{}</unique-id>\n\t<command>{} {} %F</command>\n\t<description>ArchiveCraft</description>\n\t<patterns>{patterns}</patterns>\n\t{kinds}\n</action>\n",
                 xml_escape(a.label), a.id, xml_escape(&cmd), a.arg
@@ -546,7 +544,10 @@ pub fn set_defaults(places: &Places, labels: &[String]) -> Result<()> {
         {
             continue; // ours; rewritten below
         }
-        if in_defaults && let Some((k, _)) = trimmed.split_once('=') && wanted.contains(&k.trim()) {
+        if in_defaults
+            && let Some((k, _)) = trimmed.split_once('=')
+            && wanted.contains(&k.trim())
+        {
             continue; // another app's default we are replacing
         }
         out.push_str(line);
@@ -572,7 +573,9 @@ pub fn current_defaults(places: &Places) -> Vec<String> {
     let text = fs::read_to_string(places.mimeapps()).unwrap_or_default();
     ASSOCIATIONS
         .iter()
-        .filter(|(_, mimes, _)| mimes.iter().any(|m| text.lines().any(|l| l.trim().starts_with(&format!("{m}=")) && l.contains("archivecraft.desktop"))))
+        .filter(|(_, mimes, _)| {
+            mimes.iter().any(|m| text.lines().any(|l| l.trim().starts_with(&format!("{m}=")) && l.contains("archivecraft.desktop")))
+        })
         .map(|(l, _, _)| l.to_string())
         .collect()
 }

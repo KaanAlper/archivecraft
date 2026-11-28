@@ -13,17 +13,17 @@ use std::time::SystemTime;
 pub trait Sink {
     fn add_dir(&mut self, name: &str, mtime: Option<SystemTime>) -> Result<()>;
     /// `size` must be the exact number of bytes `data` yields.
-    fn add_file(
+    fn add_file(&mut self, name: &str, mtime: Option<SystemTime>, size: u64, mode: Option<u32>, store: bool, data: &mut dyn Read) -> Result<()>;
+    /// Add a file straight from disk. Formats that want all inputs at once (solid 7z) override this.
+    fn add_path(
         &mut self,
         name: &str,
+        path: &Path,
         mtime: Option<SystemTime>,
-        size: u64,
         mode: Option<u32>,
         store: bool,
-        data: &mut dyn Read,
-    ) -> Result<()>;
-    /// Add a file straight from disk. Formats that want all inputs at once (solid 7z) override this.
-    fn add_path(&mut self, name: &str, path: &Path, mtime: Option<SystemTime>, mode: Option<u32>, store: bool, ctl: &archivecraft_model::Ctl) -> Result<()> {
+        ctl: &archivecraft_model::Ctl,
+    ) -> Result<()> {
         let f = File::open(path)?;
         let size = f.metadata()?.len();
         let mut r = archivecraft_model::ProgressReader { inner: io::BufReader::new(f), ctl };

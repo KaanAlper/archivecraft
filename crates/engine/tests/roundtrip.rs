@@ -1,7 +1,7 @@
 //! Round trips: create with each writable format, list, test, extract, compare byte for byte.
 
 use archivecraft_engine::model::{Answer, CreateOptions, Ctl, ExtractOptions, Format, Overwrite, UpdateMode};
-use archivecraft_engine::{formats, ops, Error};
+use archivecraft_engine::{Error, formats, ops};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};

@@ -1,7 +1,7 @@
 //! Read-only ISO-9660 (with Joliet UTF-16BE support) disc image reader.
 
 use crate::read::{VisitFn, Want};
-use archivecraft_model::{normalize_name, Entry, Error, Format, Listing, Result};
+use archivecraft_model::{Entry, Error, Format, Listing, Result, normalize_name};
 use chrono::{NaiveDate, TimeZone, Utc};
 use std::collections::HashSet;
 use std::fs::File;
@@ -87,7 +87,15 @@ fn find_root_descriptor(file: &mut File) -> Result<(u32, u32, bool)> {
     }
 }
 
-fn read_dir_tree(file: &mut File, lba: u32, size: u32, prefix: &str, joliet: bool, visited: &mut HashSet<u32>, out: &mut Vec<IsoEntry>) -> Result<()> {
+fn read_dir_tree(
+    file: &mut File,
+    lba: u32,
+    size: u32,
+    prefix: &str,
+    joliet: bool,
+    visited: &mut HashSet<u32>,
+    out: &mut Vec<IsoEntry>,
+) -> Result<()> {
     if !visited.insert(lba) || size == 0 || size > 16 * 1024 * 1024 {
         return Ok(());
     }

@@ -28,7 +28,10 @@ fn extract(archive: &Path, dest: &Path) -> (ops::ExtractReport, Ctl) {
 fn escaping_and_absolute_names_are_refused() {
     let dir = tempfile::tempdir().unwrap();
     let archive = dir.path().join("evil.zip");
-    zip_with(&archive, &["../outside.txt", "a/../../outside2.txt", "/rooted.txt", "C:/drive.txt", "\\\\host\\share.txt", "ok/../fine.txt", "good/file.txt"]);
+    zip_with(
+        &archive,
+        &["../outside.txt", "a/../../outside2.txt", "/rooted.txt", "C:/drive.txt", "\\\\host\\share.txt", "ok/../fine.txt", "good/file.txt"],
+    );
     let dest = dir.path().join("dest");
     let (r, ctl) = extract(&archive, &dest);
     assert_eq!(r.files, 2, "{r:?}");

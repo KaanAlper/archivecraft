@@ -145,14 +145,8 @@ pub enum UpdateMode {
 }
 
 impl UpdateMode {
-    pub const ALL: [UpdateMode; 6] = [
-        UpdateMode::AddReplace,
-        UpdateMode::Update,
-        UpdateMode::Freshen,
-        UpdateMode::Ask,
-        UpdateMode::SkipExisting,
-        UpdateMode::Sync,
-    ];
+    pub const ALL: [UpdateMode; 6] =
+        [UpdateMode::AddReplace, UpdateMode::Update, UpdateMode::Freshen, UpdateMode::Ask, UpdateMode::SkipExisting, UpdateMode::Sync];
     pub fn label(self) -> &'static str {
         match self {
             UpdateMode::AddReplace => "Add everything, replace same names",
@@ -177,13 +171,7 @@ pub enum TimeFilter {
 }
 
 impl TimeFilter {
-    pub const ALL: [TimeFilter; 5] = [
-        TimeFilter::Any,
-        TimeFilter::LastDay,
-        TimeFilter::LastWeek,
-        TimeFilter::LastMonth,
-        TimeFilter::OlderThanMonth,
-    ];
+    pub const ALL: [TimeFilter; 5] = [TimeFilter::Any, TimeFilter::LastDay, TimeFilter::LastWeek, TimeFilter::LastMonth, TimeFilter::OlderThanMonth];
     pub fn label(self) -> &'static str {
         match self {
             TimeFilter::Any => "Any date",
@@ -268,13 +256,10 @@ pub fn default_threads() -> u32 {
 
 /// Already-compressed kinds of file that gain nothing from compressing again.
 pub fn default_store_patterns() -> Vec<String> {
-    [
-        "*.zip", "*.7z", "*.rar", "*.gz", "*.xz", "*.zst", "*.bz2", "*.jpg", "*.jpeg", "*.png",
-        "*.webp", "*.mp3", "*.mp4", "*.mkv",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect()
+    ["*.zip", "*.7z", "*.rar", "*.gz", "*.xz", "*.zst", "*.bz2", "*.jpg", "*.jpeg", "*.png", "*.webp", "*.mp3", "*.mp4", "*.mkv"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -399,11 +384,7 @@ impl Progress {
         }
     }
     pub fn item_fraction(&self) -> f32 {
-        if self.item_total > 0 {
-            (self.item_done as f64 / self.item_total as f64).clamp(0.0, 1.0) as f32
-        } else {
-            0.0
-        }
+        if self.item_total > 0 { (self.item_done as f64 / self.item_total as f64).clamp(0.0, 1.0) as f32 } else { 0.0 }
     }
     /// Output so far compared with input so far, in percent.
     pub fn running_ratio(&self) -> Option<u32> {
@@ -417,13 +398,7 @@ impl Progress {
 #[derive(Debug, Clone)]
 pub enum Question {
     /// A file is already on disk (extract) or in the archive (add).
-    Replace {
-        path: String,
-        old_size: Option<u64>,
-        old_time: Option<SystemTime>,
-        new_size: u64,
-        new_time: Option<SystemTime>,
-    },
+    Replace { path: String, old_size: Option<u64>, old_time: Option<SystemTime>, new_size: u64, new_time: Option<SystemTime> },
     /// A locked item needs a password.
     Password { archive: String, item: String, wrong: bool },
 }

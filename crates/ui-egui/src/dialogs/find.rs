@@ -1,6 +1,6 @@
 //! Search: names and contents, in a folder and inside the archives there.
 
-use super::{group, window, Flow};
+use super::{Flow, group, window};
 use crate::rows::RowRef;
 use crate::state::{App, Pick};
 use crate::{tf, tl};
@@ -69,7 +69,14 @@ impl FindDialog {
                     ui.label(tl!("Folder"));
                     super::text_row(ui, &mut self.root, None, |ui, root| {
                         if ui.button(tl!("Browse…")).clicked() {
-                            app.pick(Pick::FindFolder, craft_dialogs::Kind::Folder, tl!("Search in which folder?"), Some(PathBuf::from(root)), None, false);
+                            app.pick(
+                                Pick::FindFolder,
+                                craft_dialogs::Kind::Folder,
+                                tl!("Search in which folder?"),
+                                Some(PathBuf::from(root)),
+                                None,
+                                false,
+                            );
                         }
                     });
                     ui.add_space(4.0);

@@ -1,7 +1,7 @@
 //! One progress window for every job (packing, checking, unpacking…), the "file already there"
 //! question shown over it, password prompts, the problems list and short messages.
 
-use super::{ok_cancel, Flow};
+use super::{Flow, ok_cancel};
 use crate::state::App;
 use crate::{icons, tf, tl};
 use archivecraft_engine::model::util::{format_time, group_digits};
@@ -25,79 +25,80 @@ pub fn show_job(app: &mut App, ctx: &egui::Context) {
             win = win.anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]);
         }
         win.show(ctx, |ui| {
-                ui.set_width(380.0);
-                egui::Frame::group(ui.style()).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.label(egui::RichText::new(&p.archive).weak());
-                    ui.label(if paused { tl!("paused") } else { p.stage.to_lowercase() });
-                    ui.add(egui::Label::new(&p.current).truncate());
-                    ui.add(egui::ProgressBar::new(p.item_fraction()).show_percentage());
-                });
-                egui::Frame::group(ui.style()).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    egui::Grid::new("ac-prog").num_columns(2).show(ui, |ui| {
-                        ui.label(tl!("Time so far"));
-                        ui.label(hms(job.ctl.started.elapsed().as_secs()));
-                        ui.end_row();
-                        if let Some(r) = p.running_ratio() {
-                            ui.label(tl!("Size so far"));
-                            ui.label(format!("{r}%"));
-                            ui.end_row();
-                        }
-                        ui.label(tl!("Done"));
-                        ui.label(if p.total_items > 0 { tf!("{a} of {b} items", a = p.done_items, b = p.total_items) } else { tf!("{a} items", a = p.done_items) });
-                        ui.end_row();
-                    });
-                    ui.add(egui::ProgressBar::new(p.fraction()).show_percentage());
-                });
-                if job.show_details {
-                    let diags = job.ctl.diags.lock().map(|d| d.clone()).unwrap_or_default();
-                    egui::Frame::group(ui.style()).show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        egui::ScrollArea::vertical().max_height(150.0).auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
-                            if !p.archive.is_empty() {
-                                ui.label(egui::RichText::new(&p.archive).monospace().strong());
-                            }
-                            if !p.stage.is_empty() {
-                                ui.label(egui::RichText::new(format!("{}...", p.stage)).monospace());
-                            }
-                            if !p.current.is_empty() {
-                                ui.label(egui::RichText::new(format!("---> {}", p.current)).monospace().weak());
-                            }
-                            for d in &diags {
-                                let prefix = match d.severity {
-                                    Severity::Info => "   ",
-                                    Severity::Warning => " ! ",
-                                    Severity::Error => " × ",
-                                };
-                                let line = if d.archive.is_empty() {
-                                    format!("{prefix}{}", d.message)
-                                } else {
-                                    format!("{prefix}{}: {}", d.archive, d.message)
-                                };
-                                let rt = egui::RichText::new(line).monospace();
-                                let rt = match d.severity {
-                                    Severity::Error => rt.color(icons::RED),
-                                    Severity::Warning => rt.color(icons::AMBER_DARK),
-                                    Severity::Info => rt,
-                                };
-                                ui.label(rt);
-                            }
-                        });
-                    });
-                }
-                ui.horizontal(|ui| {
-                    background = ui.button(tl!("Background")).clicked();
-                    if ui.button(if paused { tl!("Go on") } else { tl!("Pause") }).clicked() {
-                        pause = Some(!paused);
-                    }
-                    cancel = ui.button(tl!("Stop")).clicked();
-                    let det_label = if job.show_details { tl!("Details ▴") } else { tl!("Details ▾") };
-                    if ui.button(det_label).clicked() {
-                        job.show_details = !job.show_details;
-                    }
-                });
+            ui.set_width(380.0);
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(egui::RichText::new(&p.archive).weak());
+                ui.label(if paused { tl!("paused") } else { p.stage.to_lowercase() });
+                ui.add(egui::Label::new(&p.current).truncate());
+                ui.add(egui::ProgressBar::new(p.item_fraction()).show_percentage());
             });
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                egui::Grid::new("ac-prog").num_columns(2).show(ui, |ui| {
+                    ui.label(tl!("Time so far"));
+                    ui.label(hms(job.ctl.started.elapsed().as_secs()));
+                    ui.end_row();
+                    if let Some(r) = p.running_ratio() {
+                        ui.label(tl!("Size so far"));
+                        ui.label(format!("{r}%"));
+                        ui.end_row();
+                    }
+                    ui.label(tl!("Done"));
+                    ui.label(if p.total_items > 0 {
+                        tf!("{a} of {b} items", a = p.done_items, b = p.total_items)
+                    } else {
+                        tf!("{a} items", a = p.done_items)
+                    });
+                    ui.end_row();
+                });
+                ui.add(egui::ProgressBar::new(p.fraction()).show_percentage());
+            });
+            if job.show_details {
+                let diags = job.ctl.diags.lock().map(|d| d.clone()).unwrap_or_default();
+                egui::Frame::group(ui.style()).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    egui::ScrollArea::vertical().max_height(150.0).auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
+                        if !p.archive.is_empty() {
+                            ui.label(egui::RichText::new(&p.archive).monospace().strong());
+                        }
+                        if !p.stage.is_empty() {
+                            ui.label(egui::RichText::new(format!("{}...", p.stage)).monospace());
+                        }
+                        if !p.current.is_empty() {
+                            ui.label(egui::RichText::new(format!("---> {}", p.current)).monospace().weak());
+                        }
+                        for d in &diags {
+                            let prefix = match d.severity {
+                                Severity::Info => "   ",
+                                Severity::Warning => " ! ",
+                                Severity::Error => " × ",
+                            };
+                            let line =
+                                if d.archive.is_empty() { format!("{prefix}{}", d.message) } else { format!("{prefix}{}: {}", d.archive, d.message) };
+                            let rt = egui::RichText::new(line).monospace();
+                            let rt = match d.severity {
+                                Severity::Error => rt.color(icons::RED),
+                                Severity::Warning => rt.color(icons::AMBER_DARK),
+                                Severity::Info => rt,
+                            };
+                            ui.label(rt);
+                        }
+                    });
+                });
+            }
+            ui.horizontal(|ui| {
+                background = ui.button(tl!("Background")).clicked();
+                if ui.button(if paused { tl!("Go on") } else { tl!("Pause") }).clicked() {
+                    pause = Some(!paused);
+                }
+                cancel = ui.button(tl!("Stop")).clicked();
+                let det_label = if job.show_details { tl!("Details ▴") } else { tl!("Details ▾") };
+                if ui.button(det_label).clicked() {
+                    job.show_details = !job.show_details;
+                }
+            });
+        });
         if let Some(pz) = pause {
             job.ctl.set_paused(pz);
         }
@@ -120,7 +121,9 @@ pub fn show_job(app: &mut App, ctx: &egui::Context) {
                 ui.add(egui::Label::new(egui::RichText::new(&path).monospace()).wrap());
                 ui.add_space(6.0);
                 ui.columns(2, |c| {
-                    for (i, (title, size, time)) in [(tl!("Already there"), old_size, old_time), (tl!("From the archive"), Some(new_size), new_time)].into_iter().enumerate() {
+                    for (i, (title, size, time)) in
+                        [(tl!("Already there"), old_size, old_time), (tl!("From the archive"), Some(new_size), new_time)].into_iter().enumerate()
+                    {
                         egui::Frame::group(c[i].style()).show(&mut c[i], |ui| {
                             ui.set_width(ui.available_width());
                             ui.horizontal(|ui| {
@@ -229,12 +232,13 @@ impl PasswordPrompt {
         });
         let Some(res) = result else { return Flow::Keep };
         if self.job
-            && let Some(j) = &mut app.job {
-                j.answer(match &res {
-                    Some(p) => Answer::Password(p.clone()),
-                    None => Answer::Cancel,
-                });
-            }
+            && let Some(j) = &mut app.job
+        {
+            j.answer(match &res {
+                Some(p) => Answer::Password(p.clone()),
+                None => Answer::Cancel,
+            });
+        }
         if let Some(p) = res {
             if self.remember || self.archive.is_empty() {
                 app.session_password = Some(p.clone());
@@ -310,7 +314,8 @@ impl DiagWindow {
                         flow = Flow::Close;
                     }
                     if ui.button(tl!("Copy all")).clicked() {
-                        let text = self.items.iter().map(|d| format!("{:?}\t{}\t{}", d.severity, d.message, d.archive)).collect::<Vec<_>>().join("\n");
+                        let text =
+                            self.items.iter().map(|d| format!("{:?}\t{}\t{}", d.severity, d.message, d.archive)).collect::<Vec<_>>().join("\n");
                         ui.ctx().copy_text(text);
                     }
                     if let Some(j) = &app.job

@@ -1,11 +1,11 @@
 //! "Pack into an archive": archive name, type, level, dictionary, split size, password and the
 //! other packing options, on five tabs. Options the chosen type cannot do are greyed out.
 
-use super::{group, ok_cancel, tabs, window, Flow};
+use super::{Flow, group, ok_cancel, tabs, window};
 use crate::state::{App, Pick};
 use crate::tl;
 use archivecraft_engine::model::util::{human_size, join_patterns, parse_patterns, parse_size};
-use archivecraft_engine::model::{format::LEVELS, CreateOptions, Format, PathMode, TimeFilter, UpdateMode};
+use archivecraft_engine::model::{CreateOptions, Format, PathMode, TimeFilter, UpdateMode, format::LEVELS};
 use archivecraft_engine::ops;
 use std::path::PathBuf;
 
@@ -40,7 +40,11 @@ struct PasswordForm {
 impl AddDialog {
     pub fn new(app: &App, sources: Vec<PathBuf>) -> Self {
         let opts = app.default_create_options();
-        let mut archive = if sources.is_empty() { app.disk_dir().join(format!("archive.{}", opts.format.extension())) } else { ops::archive_path_for(&sources, opts.format) };
+        let mut archive = if sources.is_empty() {
+            app.disk_dir().join(format!("archive.{}", opts.format.extension()))
+        } else {
+            ops::archive_path_for(&sources, opts.format)
+        };
         if let Some(dir) = &app.prefs.get().paths.archives_folder
             && let Some(name) = archive.file_name()
         {
@@ -131,7 +135,14 @@ impl AddDialog {
         let r = super::text_row(ui, &mut self.archive, None, |ui, archive| {
             if ui.button(tl!("Browse…")).clicked() {
                 let p = PathBuf::from(archive);
-                app.pick(Pick::AddArchiveName, craft_dialogs::Kind::Save, tl!("Where should the archive go?"), p.parent().map(PathBuf::from), p.file_name().map(|n| n.to_string_lossy().to_string()), false);
+                app.pick(
+                    Pick::AddArchiveName,
+                    craft_dialogs::Kind::Save,
+                    tl!("Where should the archive go?"),
+                    p.parent().map(PathBuf::from),
+                    p.file_name().map(|n| n.to_string_lossy().to_string()),
+                    false,
+                );
             }
         });
         if r.lost_focus() {
@@ -157,11 +168,14 @@ impl AddDialog {
             let f = self.opts.format;
             c[0].label(tl!("How hard to compress"));
             c[0].add_enabled_ui(f.supports_levels(), |ui| {
-                egui::ComboBox::from_id_salt("ac-add-level").width(200.0).selected_text(tl!(archivecraft_engine::model::format::level_name(self.opts.level))).show_ui(ui, |ui| {
-                    for (l, name) in LEVELS {
-                        ui.selectable_value(&mut self.opts.level, l, name);
-                    }
-                });
+                egui::ComboBox::from_id_salt("ac-add-level")
+                    .width(200.0)
+                    .selected_text(tl!(archivecraft_engine::model::format::level_name(self.opts.level)))
+                    .show_ui(ui, |ui| {
+                        for (l, name) in LEVELS {
+                            ui.selectable_value(&mut self.opts.level, l, name);
+                        }
+                    });
             });
             c[0].label(tl!("Dictionary size (MB)"));
             c[0].add_enabled_ui(f.supports_dictionary() && self.opts.level > 0, |ui| {
@@ -185,11 +199,14 @@ impl AddDialog {
             });
 
             c[1].label(tl!("When the archive already exists"));
-            egui::ComboBox::from_id_salt("ac-add-update").width(c[1].available_width()).selected_text(tl!(self.opts.update.label())).show_ui(&mut c[1], |ui| {
-                for m in UpdateMode::ALL {
-                    ui.selectable_value(&mut self.opts.update, m, tl!(m.label()));
-                }
-            });
+            egui::ComboBox::from_id_salt("ac-add-update").width(c[1].available_width()).selected_text(tl!(self.opts.update.label())).show_ui(
+                &mut c[1],
+                |ui| {
+                    for m in UpdateMode::ALL {
+                        ui.selectable_value(&mut self.opts.update, m, tl!(m.label()));
+                    }
+                },
+            );
             c[1].add_space(6.0);
             group(&mut c[1], &tl!("Packing options"), |ui| {
                 ui.checkbox(&mut self.opts.delete_sources, tl!("Remove the originals once packed"));
@@ -201,7 +218,13 @@ impl AddDialog {
             c[1].add_space(6.0);
             let lock_label = if self.password.is_empty() { tl!("Set a password…") } else { tl!("Password is set — change…") };
             if c[1].add_enabled(f.supports_password(), egui::Button::new(lock_label).min_size(egui::vec2(c[1].available_width(), 26.0))).clicked() {
-                self.pw = Some(PasswordForm { first: self.password.clone(), second: self.password.clone(), names: self.opts.encrypt_names, legacy: self.opts.zip_legacy_crypto, show: false });
+                self.pw = Some(PasswordForm {
+                    first: self.password.clone(),
+                    second: self.password.clone(),
+                    names: self.opts.encrypt_names,
+                    legacy: self.opts.zip_legacy_crypto,
+                    show: false,
+                });
             }
             if !f.supports_password() {
                 c[1].label(egui::RichText::new(tl!("This type cannot hold a password.")).weak());
@@ -312,7 +335,14 @@ impl AddDialog {
             ui.checkbox(&mut form.show, tl!("Show the password"));
             ui.add_enabled_ui(fmt.supports_name_encryption(), |ui| ui.checkbox(&mut form.names, tl!("Also hide the file names")));
             ui.add_enabled_ui(fmt == Format::Zip, |ui| ui.checkbox(&mut form.legacy, tl!("Old weak ZIP locking (only for very old tools)")));
-            ui.label(egui::RichText::new(if form.legacy { tl!("Weak locking: easy to break. Use only if you must.") } else { tl!("Strong AES-256 locking.") }).weak());
+            ui.label(
+                egui::RichText::new(if form.legacy {
+                    tl!("Weak locking: easy to break. Use only if you must.")
+                } else {
+                    tl!("Strong AES-256 locking.")
+                })
+                .weak(),
+            );
             let mismatch = form.first != form.second;
             if mismatch {
                 ui.colored_label(crate::icons::RED, tl!("The two passwords differ."));
@@ -339,8 +369,22 @@ impl AddDialog {
     fn build(&mut self) -> Result<CreateOptions, String> {
         let mut o = self.opts.clone();
         o.password = if o.format.supports_password() && !self.password.is_empty() { Some(self.password.clone()) } else { None };
-        o.volume_size = if self.volume_text.trim().is_empty() || self.fixed_format.is_some() { None } else { Some(parse_size(&self.volume_text).ok_or_else(|| tl!("The part size is not a size, e.g. 700m"))?) };
-        o.dictionary = if self.dict_mb.trim().is_empty() { None } else { Some(self.dict_mb.trim().parse::<f64>().map_err(|_| tl!("The dictionary size must be a number of megabytes"))?.mul_add(1024.0 * 1024.0, 0.0) as u32) };
+        o.volume_size = if self.volume_text.trim().is_empty() || self.fixed_format.is_some() {
+            None
+        } else {
+            Some(parse_size(&self.volume_text).ok_or_else(|| tl!("The part size is not a size, e.g. 700m"))?)
+        };
+        o.dictionary = if self.dict_mb.trim().is_empty() {
+            None
+        } else {
+            Some(
+                self.dict_mb
+                    .trim()
+                    .parse::<f64>()
+                    .map_err(|_| tl!("The dictionary size must be a number of megabytes"))?
+                    .mul_add(1024.0 * 1024.0, 0.0) as u32,
+            )
+        };
         o.exclude = parse_patterns(&self.exclude);
         o.store_patterns = parse_patterns(&self.store);
         o.comment = if o.format.supports_comment() && !self.comment.trim().is_empty() { Some(self.comment.clone()) } else { None };

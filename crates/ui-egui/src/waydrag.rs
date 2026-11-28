@@ -10,7 +10,7 @@ use std::io::Write;
 use std::os::fd::AsFd;
 use std::path::PathBuf;
 use wayland_client::backend::{Backend, ObjectId};
-use wayland_client::globals::{registry_queue_init, GlobalListContents};
+use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_data_device::{self, WlDataDevice};
@@ -198,7 +198,8 @@ pub fn icon_pixels(look: Look, count: usize) -> Vec<u32> {
                 rect(&mut px, ox + 2, oy + 16, ox + 42, oy + 38, light);
             }
             Look::Archive => {
-                let (edge, body, lid, band) = (argb(alpha, 0x6B, 0x45, 0x12), argb(alpha, 0xE2, 0xA2, 0x3B), argb(alpha, 0xB9, 0x7A, 0x1E), argb(alpha, 0x2C, 0x8C, 0x99));
+                let (edge, body, lid, band) =
+                    (argb(alpha, 0x6B, 0x45, 0x12), argb(alpha, 0xE2, 0xA2, 0x3B), argb(alpha, 0xB9, 0x7A, 0x1E), argb(alpha, 0x2C, 0x8C, 0x99));
                 rect(&mut px, ox + 2, oy + 10, ox + 42, oy + 42, edge);
                 rect(&mut px, ox + 4, oy + 12, ox + 40, oy + 40, body);
                 rect(&mut px, ox, oy + 4, ox + 44, oy + 14, lid);

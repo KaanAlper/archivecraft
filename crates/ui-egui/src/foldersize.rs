@@ -3,9 +3,9 @@
 //! as soon as it is known. Moving to another folder stops the walk.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, channel};
 
 pub struct FolderSizes {
     stop: Arc<AtomicBool>,

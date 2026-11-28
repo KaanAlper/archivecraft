@@ -55,17 +55,11 @@ pub(crate) fn sevenz_err(e: sevenz_rust2::Error) -> Error {
             E::MaybeBadPassword(_) => Error::WrongPassword,
             E::Io(io, _) => Error::from(io),
             E::FileOpen(io, _) => Error::Io(io),
-            E::ChecksumVerificationFailed | E::NextHeaderCrcMismatch => {
-                Error::Corrupt("checksum does not match".into())
-            }
+            E::ChecksumVerificationFailed | E::NextHeaderCrcMismatch => Error::Corrupt("checksum does not match".into()),
             E::UnsupportedCompressionMethod(m) => Error::Unsupported(format!("7z method {m}")),
             other => {
                 let s = other.to_string();
-                if s.to_lowercase().contains("password") {
-                    Error::WrongPassword
-                } else {
-                    Error::Corrupt(s)
-                }
+                if s.to_lowercase().contains("password") { Error::WrongPassword } else { Error::Corrupt(s) }
             }
         }
     }

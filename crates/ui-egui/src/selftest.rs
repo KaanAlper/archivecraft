@@ -141,7 +141,9 @@ impl SelfTest {
                 let chosen = app.selected_rows().iter().map(|r| r.name.clone()).collect::<Vec<_>>();
                 self.push("right-click", open, format!("right-click on \"notes.txt\": menu shown {open}, chosen {chosen:?}"));
                 // Keep a picture of the open menu next to the results.
-                let shot = self.out.with_file_name(format!("{}-right-click.png", self.out.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()));
+                let shot = self
+                    .out
+                    .with_file_name(format!("{}-right-click.png", self.out.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()));
                 ctx.request_screenshot(move |img| {
                     let (w, h) = (img.size[0] as u32, img.size[1] as u32);
                     let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_srgba_unmultiplied()).collect();
@@ -150,8 +152,20 @@ impl SelfTest {
                     }
                 });
                 // Close it again with Escape.
-                app.inject.push(egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE });
-                app.inject.push(egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: false, repeat: false, modifiers: egui::Modifiers::NONE });
+                app.inject.push(egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+                app.inject.push(egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: None,
+                    pressed: false,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
                 self.phase = 4;
                 self.wait = 0;
             }
@@ -172,14 +186,23 @@ impl SelfTest {
             6 if self.done.iter().any(|(k, _)| *k == JobKind::Test) => {
                 app.ui_state.message = None;
                 let base = self.dir.as_ref().map(|d| d.path().to_path_buf()).unwrap_or_default();
-                let same = |a: &str, b: &str| std::fs::read(base.join(a)).ok().is_some() && std::fs::read(base.join(a)).ok() == std::fs::read(base.join(b)).ok();
+                let same = |a: &str, b: &str| {
+                    std::fs::read(base.join(a)).ok().is_some() && std::fs::read(base.join(a)).ok() == std::fs::read(base.join(b)).ok()
+                };
                 let a = same("sample/docs/notes.txt", "unpacked/docs/notes.txt");
                 let b = same("sample/docs/deep/data.bin", "unpacked/docs/deep/data.bin");
                 let c = same("sample/readme.txt", "unpacked/readme.txt");
                 let test_errors: usize = self.done.iter().filter(|(k, _)| *k == JobKind::Test).map(|(_, e)| *e).sum();
                 let extract_errors: usize = self.done.iter().filter(|(k, _)| *k == JobKind::Extract).map(|(_, e)| *e).sum();
                 let ok = a && b && c && test_errors == 0 && extract_errors == 0;
-                self.push("act", ok, format!("unpacked 3 files: identical {}/3; unpack problems {extract_errors}; check found {test_errors} problem(s)", [a, b, c].iter().filter(|x| **x).count()));
+                self.push(
+                    "act",
+                    ok,
+                    format!(
+                        "unpacked 3 files: identical {}/3; unpack problems {extract_errors}; check found {test_errors} problem(s)",
+                        [a, b, c].iter().filter(|x| **x).count()
+                    ),
+                );
                 self.phase = 7;
                 self.wait = 0;
             }
@@ -191,7 +214,10 @@ impl SelfTest {
                 self.push(
                     "hud",
                     ok,
-                    format!("menu bar {}, {} toolbar buttons, path bar {}, columns {:?}, status \"{}\"", h.menu_bar, h.toolbar_buttons, h.path_bar, h.headers, h.status),
+                    format!(
+                        "menu bar {}, {} toolbar buttons, path bar {}, columns {:?}, status \"{}\"",
+                        h.menu_bar, h.toolbar_buttons, h.path_bar, h.headers, h.status
+                    ),
                 );
                 self.finish(ctx);
             }

@@ -117,7 +117,9 @@ impl App {
             "select.all" => self.selected = (0..self.rows.len()).filter(|i| self.rows[*i].target != RowRef::Parent).collect(),
             "select.pattern" => self.ui_state.pattern = Some(dialogs::tools::PatternPrompt::new(true)),
             "select.unpattern" => self.ui_state.pattern = Some(dialogs::tools::PatternPrompt::new(false)),
-            "select.invert" => self.selected = (0..self.rows.len()).filter(|i| self.rows[*i].target != RowRef::Parent && !self.selected.contains(i)).collect(),
+            "select.invert" => {
+                self.selected = (0..self.rows.len()).filter(|i| self.rows[*i].target != RowRef::Parent && !self.selected.contains(i)).collect()
+            }
             "archive.copy_paths" => {
                 let base = self.open_archive_view().map(|v| v.path.display().to_string());
                 let text = self
@@ -162,7 +164,10 @@ impl App {
             "act.note" => self.act_note(),
             "act.find" => self.act_find(),
             "act.recovery" => match self.target_archive() {
-                Some(p) => self.ui_state.recovery = Some(dialogs::tools::RecoveryDialog { archive: p, percent: self.prefs.get().compression.recovery_percent.max(1) }),
+                Some(p) => {
+                    self.ui_state.recovery =
+                        Some(dialogs::tools::RecoveryDialog { archive: p, percent: self.prefs.get().compression.recovery_percent.max(1) })
+                }
                 None => self.note(tl!("Choose an archive first.")),
             },
             "tool.guide" => self.ui_state.wizard = Some(dialogs::wizard::Wizard::default()),
@@ -188,8 +193,17 @@ impl App {
             }
             "bookmark.manage" => self.ui_state.bookmarks = Some(dialogs::tools::BookmarksWindow::default()),
             "prefs.open" => self.ui_state.prefs = Some(dialogs::prefs::PrefsDialog::new(self)),
-            "prefs.export" => self.pick(crate::state::Pick::PrefsExport, craft_dialogs::Kind::Save, tl!("Export settings"), None, Some("archivecraft-settings.json".into()), false),
-            "prefs.import" => self.pick(crate::state::Pick::PrefsImport, craft_dialogs::Kind::Open { multiple: false }, tl!("Import settings"), None, None, false),
+            "prefs.export" => self.pick(
+                crate::state::Pick::PrefsExport,
+                craft_dialogs::Kind::Save,
+                tl!("Export settings"),
+                None,
+                Some("archivecraft-settings.json".into()),
+                false,
+            ),
+            "prefs.import" => {
+                self.pick(crate::state::Pick::PrefsImport, craft_dialogs::Kind::Open { multiple: false }, tl!("Import settings"), None, None, false)
+            }
             "theme.system" => {
                 self.prefs.update(|p| p.interface.theme = ThemeMode::System);
             }
@@ -248,7 +262,9 @@ impl App {
     pub(crate) fn file_manager_menu(&mut self, install: bool) {
         use archivecraft_engine::integration::{self, Places, Targets};
         if !cfg!(all(unix, not(target_os = "macos"))) {
-            self.ui_state.message = Some(dialogs::progress::MessageBox::info(tl!("Right-click actions in the file manager are available on Linux in this version; Windows and macOS will follow.")));
+            self.ui_state.message = Some(dialogs::progress::MessageBox::info(tl!(
+                "Right-click actions in the file manager are available on Linux in this version; Windows and macOS will follow."
+            )));
             return;
         }
         let Some(places) = Places::for_user() else {
@@ -256,7 +272,9 @@ impl App {
             return;
         };
         let result = if install {
-            integration::launcher_exe().map_err(|e| e.to_string()).and_then(|exe| integration::install(&exe, &places, integration::detect()).map_err(|e| e.to_string()))
+            integration::launcher_exe()
+                .map_err(|e| e.to_string())
+                .and_then(|exe| integration::install(&exe, &places, integration::detect()).map_err(|e| e.to_string()))
         } else {
             integration::uninstall(&places).map_err(|e| e.to_string())
         };
@@ -266,7 +284,9 @@ impl App {
                     p.integration.targets = integration::detect();
                     p.integration.offered = true;
                 });
-                tl!("Done. Right-click a file or folder in your file manager and open the ArchiveCraft submenu: pack into an archive, pack into a ZIP right away, and for archives unpack here or into their own folder. Close and reopen the file manager once if it does not show yet.")
+                tl!(
+                    "Done. Right-click a file or folder in your file manager and open the ArchiveCraft submenu: pack into an archive, pack into a ZIP right away, and for archives unpack here or into their own folder. Close and reopen the file manager once if it does not show yet."
+                )
             }
             Ok(_) => {
                 self.prefs.update(|p| {
@@ -322,7 +342,13 @@ impl App {
             ui.painter().rect_filled(icon_rect.expand(1.0), egui::CornerRadius::ZERO, v.panel_fill.gamma_multiply(0.55));
         }
         if labels {
-            ui.painter().text(egui::pos2(rect.center().x, rect.bottom() - 3.0), egui::Align2::CENTER_BOTTOM, label, egui::FontId::proportional(12.5), ink);
+            ui.painter().text(
+                egui::pos2(rect.center().x, rect.bottom() - 3.0),
+                egui::Align2::CENTER_BOTTOM,
+                label,
+                egui::FontId::proportional(12.5),
+                ink,
+            );
         }
         self.hud.toolbar_buttons += 1;
         let resp = resp.on_hover_text(tip);
@@ -394,11 +420,20 @@ impl App {
                         icons::show(ui, Icon::Archive, 18.0);
                         let name = v.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                         let folder = if v.folder.is_empty() { String::new() } else { format!(" / {}", v.folder.replace('/', " / ")) };
-                        let desc = tf!("{name}{folder} — {kind}, {size} bytes unpacked", name = name, folder = folder, kind = tl!(v.listing.format.describe()), size = human_size(v.listing.total_size(), true));
-                        egui::Frame::new().inner_margin(egui::Margin::symmetric(6, 3)).fill(ui.visuals().extreme_bg_color).corner_radius(4).show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.label(desc);
-                        });
+                        let desc = tf!(
+                            "{name}{folder} — {kind}, {size} bytes unpacked",
+                            name = name,
+                            folder = folder,
+                            kind = tl!(v.listing.format.describe()),
+                            size = human_size(v.listing.total_size(), true)
+                        );
+                        egui::Frame::new().inner_margin(egui::Margin::symmetric(6, 3)).fill(ui.visuals().extreme_bg_color).corner_radius(4).show(
+                            ui,
+                            |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.label(desc);
+                            },
+                        );
                     }
                 }
             });
@@ -640,7 +675,11 @@ impl App {
                     let resp = ui
                         .horizontal(|ui| {
                             Self::show_row_icon(ui, row);
-                            ui.add(egui::Button::selectable(selected.contains(&i), list_text(&row.name, row.locked, underline_all)).frame_when_inactive(false).sense(Sense::click_and_drag()))
+                            ui.add(
+                                egui::Button::selectable(selected.contains(&i), list_text(&row.name, row.locked, underline_all))
+                                    .frame_when_inactive(false)
+                                    .sense(Sense::click_and_drag()),
+                            )
                         })
                         .inner;
                     self.row_rects.insert(row.name.clone(), resp.rect);
@@ -654,13 +693,12 @@ impl App {
                     if resp.double_clicked() {
                         activated = Some(i);
                     }
-                    if resp.drag_started_by(egui::PointerButton::Primary)
-                        && row.target != RowRef::Parent {
-                            if !selected.contains(&i) {
-                                clicked = Some((i, Modifiers::NONE));
-                            }
-                            drag_start = true;
+                    if resp.drag_started_by(egui::PointerButton::Primary) && row.target != RowRef::Parent {
+                        if !selected.contains(&i) {
+                            clicked = Some((i, Modifiers::NONE));
                         }
+                        drag_start = true;
+                    }
                     if resp.secondary_clicked() && row.target != RowRef::Parent {
                         context = Some(i);
                     }
@@ -727,14 +765,17 @@ impl App {
                         tr.col(|ui| {
                             Self::show_row_icon(ui, row);
                             ui.add_space(4.0);
-                            let ul = underline_all || (prefs.single_click_opens && prefs.underline == UnderlineMode::Hover && ui.rect_contains_pointer(ui.max_rect()));
+                            let ul = underline_all
+                                || (prefs.single_click_opens && prefs.underline == UnderlineMode::Hover && ui.rect_contains_pointer(ui.max_rect()));
                             ui.add(egui::Label::new(list_text(&row.name, row.locked, ul)).selectable(false).truncate());
                             if row.locked {
                                 icons::show(ui, Icon::Lock, 12.0);
                             }
                         });
                         let right = |ui: &mut Ui, s: String| {
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.add(egui::Label::new(list_text(&s, false, false)).selectable(false)));
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                ui.add(egui::Label::new(list_text(&s, false, false)).selectable(false))
+                            });
                         };
                         if cols.size {
                             tr.col(|ui| {
@@ -799,9 +840,9 @@ impl App {
                         }
                         if row.target != RowRef::Parent {
                             resp.context_menu(|ui| {
-                            shown = true;
-                            menu(ui, &mut chosen);
-                        });
+                                shown = true;
+                                menu(ui, &mut chosen);
+                            });
                         }
                     });
                 });
@@ -914,7 +955,15 @@ impl App {
             self.run_command(c);
         }
         let (enter, back, up, down, home, end, shift) = ctx.input(|i| {
-            (i.key_pressed(Key::Enter), i.key_pressed(Key::Backspace), i.key_pressed(Key::ArrowUp), i.key_pressed(Key::ArrowDown), i.key_pressed(Key::Home), i.key_pressed(Key::End), i.modifiers.shift)
+            (
+                i.key_pressed(Key::Enter),
+                i.key_pressed(Key::Backspace),
+                i.key_pressed(Key::ArrowUp),
+                i.key_pressed(Key::ArrowDown),
+                i.key_pressed(Key::Home),
+                i.key_pressed(Key::End),
+                i.modifiers.shift,
+            )
         });
         let n = self.rows.len();
         if n > 0 {
@@ -945,7 +994,8 @@ impl App {
         if back {
             self.go_up();
         }
-        let (mouse_back, mouse_fwd) = ctx.input(|i| (i.pointer.button_pressed(egui::PointerButton::Extra1), i.pointer.button_pressed(egui::PointerButton::Extra2)));
+        let (mouse_back, mouse_fwd) =
+            ctx.input(|i| (i.pointer.button_pressed(egui::PointerButton::Extra1), i.pointer.button_pressed(egui::PointerButton::Extra2)));
         if mouse_back {
             self.go_back();
         }
@@ -956,7 +1006,8 @@ impl App {
 
     /// Files dropped onto the window from outside.
     fn drops(&mut self, ctx: &egui::Context) {
-        let (hover, dropped): (usize, Vec<PathBuf>) = ctx.input(|i| (i.raw.hovered_files.len(), i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect()));
+        let (hover, dropped): (usize, Vec<PathBuf>) =
+            ctx.input(|i| (i.raw.hovered_files.len(), i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect()));
         // Our own drag passing back over the window is not a drop from outside: show nothing and
         // ignore it, like a file manager does when you drag a file back over its own folder.
         if crate::dragout::own_drag_active() || (!dropped.is_empty() && crate::dragout::is_own_drop(&dropped)) {
@@ -967,7 +1018,9 @@ impl App {
             let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("ac-drop")));
             painter.rect_filled(screen, egui::CornerRadius::ZERO, Color32::from_black_alpha(110));
             let msg = match &self.place {
-                Place::Archive(v) => tf!("Drop to add to {name}", name = v.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()),
+                Place::Archive(v) => {
+                    tf!("Drop to add to {name}", name = v.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())
+                }
                 Place::Disk(_) => tl!("Drop an archive to open it, or files to pack them"),
             };
             painter.text(screen.center(), egui::Align2::CENTER_CENTER, msg, egui::FontId::proportional(22.0), Color32::WHITE);
@@ -978,7 +1031,8 @@ impl App {
         if matches!(self.place, Place::Archive(_)) {
             let d = dialogs::add::AddDialog::to_open_archive(self, dropped);
             self.ui_state.add = Some(d);
-        } else if dropped.len() == 1 && dropped[0].is_file() && archivecraft_engine::model::format::looks_like_archive(&dropped[0].to_string_lossy()) {
+        } else if dropped.len() == 1 && dropped[0].is_file() && archivecraft_engine::model::format::looks_like_archive(&dropped[0].to_string_lossy())
+        {
             self.open_archive(dropped[0].clone());
         } else if dropped.len() == 1 && dropped[0].is_dir() {
             self.go_disk(dropped[0].clone());
@@ -1018,7 +1072,12 @@ impl App {
         if let Some(dir) = self.open_archive_view().and_then(|v| v.path.parent().map(PathBuf::from)) {
             places.push((tl!("Next to the archive"), dir));
         }
-        for (label, d) in [(tl!("Desktop"), dirs::desktop_dir()), (tl!("Downloads"), dirs::download_dir()), (tl!("Home"), dirs::home_dir()), (tl!("Last unpack folder"), self.last_extract.clone())] {
+        for (label, d) in [
+            (tl!("Desktop"), dirs::desktop_dir()),
+            (tl!("Downloads"), dirs::download_dir()),
+            (tl!("Home"), dirs::home_dir()),
+            (tl!("Last unpack folder"), self.last_extract.clone()),
+        ] {
             if let Some(d) = d {
                 places.push((label, d));
             }
@@ -1077,11 +1136,15 @@ impl App {
             return;
         }
         if let Some(p) = pos {
-            egui::Area::new(egui::Id::unique("ac-drag-pill")).fixed_pos(p + Vec2::new(14.0, 14.0)).order(egui::Order::Tooltip).interactable(false).show(ui.ctx(), |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.label(tf!("{n} item(s)", n = paths.len()));
+            egui::Area::new(egui::Id::unique("ac-drag-pill"))
+                .fixed_pos(p + Vec2::new(14.0, 14.0))
+                .order(egui::Order::Tooltip)
+                .interactable(false)
+                .show(ui.ctx(), |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        ui.label(tf!("{n} item(s)", n = paths.len()));
+                    });
                 });
-            });
         }
         let all_archives = paths.iter().all(|p| self.rows.iter().any(|r| matches!(&r.target, RowRef::Disk(rp) if rp == p) && r.is_archive));
         let mut pack_rect: Option<Rect> = None;
@@ -1131,7 +1194,11 @@ impl App {
             Place::Disk(d) => d.clone(),
             Place::Archive(v) => v.path.clone(),
         };
-        let shown = if full { p.display().to_string() } else { p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.display().to_string()) };
+        let shown = if full {
+            p.display().to_string()
+        } else {
+            p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.display().to_string())
+        };
         format!("{shown} — ArchiveCraft")
     }
 
@@ -1220,7 +1287,10 @@ impl eframe::App for App {
         if self.frame_no == 5 && std::env::var_os("ARCHIVECRAFT_DEBUG_DRAG").is_some() {
             let ok = crate::waydrag::available(frame);
             crate::waydrag::pump(frame);
-            eprintln!("archivecraft: system drag-out {}", if ok { "available (Wayland data device)" } else { "not available (in-window drop bar only)" });
+            eprintln!(
+                "archivecraft: system drag-out {}",
+                if ok { "available (Wayland data device)" } else { "not available (in-window drop bar only)" }
+            );
         }
         self.frame_no += 1;
         for id in std::mem::take(&mut self.fired) {

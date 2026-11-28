@@ -44,11 +44,7 @@ pub(crate) fn list(path: &Path, password: Option<&str>) -> Result<Listing> {
         solid |= m.is_solid();
         entries.push(en);
     }
-    let comment = ar
-        .comment(password.map(|p| p.as_bytes()))
-        .ok()
-        .flatten()
-        .map(|c| String::from_utf8_lossy(&c).to_string());
+    let comment = ar.comment(password.map(|p| p.as_bytes())).ok().flatten().map(|c| String::from_utf8_lossy(&c).to_string());
     Ok(Listing {
         format: Format::Rar,
         entries,

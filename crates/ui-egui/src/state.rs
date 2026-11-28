@@ -7,7 +7,7 @@ use crate::rows::{self, Row, RowRef, Sort};
 use crate::settings::Prefs;
 use crate::{tf, tl};
 use archivecraft_engine::model::{CreateOptions, Ctl, ExtractOptions, Listing, Severity};
-use archivecraft_engine::{bench, find, formats, ops, repair, Error};
+use archivecraft_engine::{Error, bench, find, formats, ops, repair};
 use craft_settings::{Location, SettingsStore};
 use egui::Rect;
 use std::collections::{BTreeSet, HashMap};
@@ -221,7 +221,8 @@ impl App {
         } else if app.prefs.get().interface.guide_on_start && !scripted {
             app.ui_state.wizard = Some(dialogs::wizard::Wizard::default());
         }
-        let installed = archivecraft_engine::integration::Places::for_user().is_some_and(|p| archivecraft_engine::integration::installed(&p) != archivecraft_engine::integration::Targets::default());
+        let installed = archivecraft_engine::integration::Places::for_user()
+            .is_some_and(|p| archivecraft_engine::integration::installed(&p) != archivecraft_engine::integration::Targets::default());
         if !scripted && cfg!(all(unix, not(target_os = "macos"))) && !app.prefs.get().integration.offered && !installed {
             app.ui_state.offer = Some(dialogs::naming::IntegrationOffer);
         }
@@ -292,7 +293,8 @@ impl App {
         // Folder sizes on disk are worked out in the background and filled in as they arrive.
         self.folder_sizes = None;
         if matches!(self.place, Place::Disk(_)) {
-            let folders: Vec<PathBuf> = self.rows.iter().filter(|r| r.is_dir).filter_map(|r| if let RowRef::Disk(p) = &r.target { Some(p.clone()) } else { None }).collect();
+            let folders: Vec<PathBuf> =
+                self.rows.iter().filter(|r| r.is_dir).filter_map(|r| if let RowRef::Disk(p) = &r.target { Some(p.clone()) } else { None }).collect();
             if !folders.is_empty() {
                 let ctx = self.ctx.clone();
                 self.folder_sizes = Some(crate::foldersize::FolderSizes::start(folders, move || ctx.request_repaint()));
@@ -385,7 +387,8 @@ impl App {
     pub fn open_archive_with(&mut self, path: PathBuf, password: Option<String>) {
         match formats::list(&path, password.as_deref()) {
             Ok(listing) => {
-                let show_comment = self.prefs.get().interface.show_comment_on_open && listing.comment.as_deref().is_some_and(|c| !c.trim().is_empty());
+                let show_comment =
+                    self.prefs.get().interface.show_comment_on_open && listing.comment.as_deref().is_some_and(|c| !c.trim().is_empty());
                 self.prefs.update(|p| p.remember(path.clone()));
                 self.record_nav(&NavTarget::Archive(path.clone(), String::new()));
                 self.place = Place::Archive(ArchiveView { path: path.clone(), listing, folder: String::new(), password });
@@ -608,7 +611,9 @@ impl App {
             return;
         }
         let password = self.password_for(&archive);
-        self.spawn(JobKind::Comment, tl!("Saving the note"), move |ctl| Outcome::Commented(ops::set_comment(&archive, &text, password.as_deref(), ctl)));
+        self.spawn(JobKind::Comment, tl!("Saving the note"), move |ctl| {
+            Outcome::Commented(ops::set_comment(&archive, &text, password.as_deref(), ctl))
+        });
     }
 
     pub fn start_convert(&mut self, sources: Vec<PathBuf>, out_dir: PathBuf, opts: CreateOptions, recycle_originals: bool) {
@@ -708,11 +713,8 @@ impl App {
     }
 
     fn show_diags(&mut self, ctl: &Ctl) {
-        let lines: Vec<String> = ctl
-            .diags
-            .lock()
-            .map(|d| d.iter().map(|x| format!("{:?}: {} — {}", x.severity, x.archive, x.message)).collect())
-            .unwrap_or_default();
+        let lines: Vec<String> =
+            ctl.diags.lock().map(|d| d.iter().map(|x| format!("{:?}: {} — {}", x.severity, x.archive, x.message)).collect()).unwrap_or_default();
         self.append_error_log(&lines);
         let w = dialogs::progress::DiagWindow::from_ctl(ctl, tl!("Problems found"));
         self.ui_state.last_diags = Some(w.clone());
@@ -860,7 +862,9 @@ impl App {
                     ok_message = Some(match rep.method {
                         repair::RepairMethod::NothingToDo => tl!("The archive matches its recovery data. Nothing needed fixing."),
                         repair::RepairMethod::RecoveryData => tl!("The archive was rebuilt exactly from its recovery data."),
-                        repair::RepairMethod::Salvage { saved, lost } => tf!("Saved {saved} item(s) into a new archive; {lost} could not be read.", saved = saved, lost = lost),
+                        repair::RepairMethod::Salvage { saved, lost } => {
+                            tf!("Saved {saved} item(s) into a new archive; {lost} could not be read.", saved = saved, lost = lost)
+                        }
                     });
                     self.refresh_if_disk();
                 }
@@ -1079,12 +1083,18 @@ impl App {
     }
 
     pub fn view_entry(&mut self, path: String) {
-        let Some((archive, encrypted)) = self.open_archive_view().map(|v| (v.path.clone(), v.password.is_some() || v.listing.entries.iter().any(|e| e.path == path && e.encrypted))) else { return };
+        let Some((archive, encrypted)) = self
+            .open_archive_view()
+            .map(|v| (v.path.clone(), v.password.is_some() || v.listing.entries.iter().any(|e| e.path == path && e.encrypted)))
+        else {
+            return;
+        };
         let pw = self.password_for(&archive);
         match ops::read_entry(&archive, &path, pw.as_deref()) {
             Ok(data) => self.show_viewer(path.rsplit('/').next().unwrap_or(&path).to_string(), data, None, Some((archive, path, pw, encrypted))),
             Err(e) if e.is_password() => {
-                self.ui_state.unlock = Some(dialogs::progress::PasswordPrompt::new(archive.display().to_string(), path.clone(), pw.is_some(), None).then_view(path));
+                self.ui_state.unlock =
+                    Some(dialogs::progress::PasswordPrompt::new(archive.display().to_string(), path.clone(), pw.is_some(), None).then_view(path));
             }
             Err(e) => self.problem(&archive, e),
         }
@@ -1269,7 +1279,9 @@ impl App {
                     Err(e) => self.note(e.to_string()),
                 }
             }
-            Pick::PrefsImport => match std::fs::read_to_string(&first).and_then(|s| serde_json::from_str::<Prefs>(&s).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))) {
+            Pick::PrefsImport => match std::fs::read_to_string(&first)
+                .and_then(|s| serde_json::from_str::<Prefs>(&s).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e)))
+            {
                 Ok(imported) => {
                     self.prefs.update(|p| *p = imported);
                     self.refresh();

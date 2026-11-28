@@ -1,15 +1,15 @@
 //! The operations both the window and the command line run: create, add, extract, test,
 //! preview, delete, convert, comment.
 
-use archivecraft_formats::{self as reader, open_sink, volumes, Sink};
+use archivecraft_formats::{self as reader, Sink, open_sink, volumes};
 use archivecraft_model::util::{matches_any, safe_relative, unique_path};
 use archivecraft_model::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
 /// A file or folder on disk that goes into an archive.
@@ -155,7 +155,15 @@ fn temp_beside(path: &Path) -> PathBuf {
 }
 
 /// Copy the kept items of an existing archive into a sink.
-fn copy_existing(src: &Path, password: Option<&str>, keep: &dyn Fn(&Entry) -> bool, sink: &mut dyn Sink, store: &[String], ctl: &Ctl, count: &AtomicU64) -> Result<usize> {
+fn copy_existing(
+    src: &Path,
+    password: Option<&str>,
+    keep: &dyn Fn(&Entry) -> bool,
+    sink: &mut dyn Sink,
+    store: &[String],
+    ctl: &Ctl,
+    count: &AtomicU64,
+) -> Result<usize> {
     let mut n = 0;
     let mut want = |e: &Entry| keep(e);
     let label = display_name(src);
@@ -409,7 +417,13 @@ fn ask_password(ctl: &Ctl, archive: &Path, item: &str, wrong: bool) -> Option<St
 }
 
 /// Run `job` with a password, asking again (up to three times) when it is missing or wrong.
-fn with_password<T>(archive: &Path, password: Option<&str>, ctl: &Ctl, first_item: &str, mut job: impl FnMut(Option<&str>) -> Result<T>) -> Result<(T, Option<String>)> {
+fn with_password<T>(
+    archive: &Path,
+    password: Option<&str>,
+    ctl: &Ctl,
+    first_item: &str,
+    mut job: impl FnMut(Option<&str>) -> Result<T>,
+) -> Result<(T, Option<String>)> {
     let mut pw = password.map(str::to_string);
     for attempt in 0..4 {
         match job(pw.as_deref()) {
@@ -487,7 +501,16 @@ fn extract_inner(archive: &Path, opts: &ExtractOptions, password: Option<&str>, 
 }
 
 #[allow(clippy::too_many_arguments)]
-fn extract_one(e: &Entry, r: &mut dyn Read, dest: &Path, opts: &ExtractOptions, overwrite: &mut Overwrite, ctl: &Ctl, label: &str, report: &mut ExtractReport) -> Result<()> {
+fn extract_one(
+    e: &Entry,
+    r: &mut dyn Read,
+    dest: &Path,
+    opts: &ExtractOptions,
+    overwrite: &mut Overwrite,
+    ctl: &Ctl,
+    label: &str,
+    report: &mut ExtractReport,
+) -> Result<()> {
     if e.is_link {
         ctl.info(label, format!("link \"{}\" was not unpacked (links are never followed or created)", e.path));
         report.skipped += 1;
@@ -500,7 +523,11 @@ fn extract_one(e: &Entry, r: &mut dyn Read, dest: &Path, opts: &ExtractOptions, 
     }
     // Path below the current folder of the archive, then made safe.
     let base = opts.base.trim_matches('/');
-    let rel_name = if !base.is_empty() && e.path.starts_with(base) && e.path.as_bytes().get(base.len()) == Some(&b'/') { &e.path[base.len() + 1..] } else { e.path.as_str() };
+    let rel_name = if !base.is_empty() && e.path.starts_with(base) && e.path.as_bytes().get(base.len()) == Some(&b'/') {
+        &e.path[base.len() + 1..]
+    } else {
+        e.path.as_str()
+    };
     let rel_name = match opts.paths {
         ExtractPaths::Relative => rel_name.to_string(),
         ExtractPaths::NoPaths => {
@@ -693,7 +720,14 @@ pub fn test(archive: &Path, password: Option<&str>, ctl: &Ctl) -> Result<TestRep
     if let Some(par) = archivecraft_par2::find_for(archive) {
         match archivecraft_par2::verify(&par) {
             Ok(v) if v.damaged_slices == 0 => ctl.info(&label, "recovery data: the archive matches it"),
-            Ok(v) => ctl.warn(&label, format!("recovery data: {} damaged block(s); {}", v.damaged_slices, if v.repairable { "Repair can fix this" } else { "too many to repair" })),
+            Ok(v) => ctl.warn(
+                &label,
+                format!(
+                    "recovery data: {} damaged block(s); {}",
+                    v.damaged_slices,
+                    if v.repairable { "Repair can fix this" } else { "too many to repair" }
+                ),
+            ),
             Err(e) => ctl.warn(&label, format!("recovery data could not be read: {e}")),
         }
     }

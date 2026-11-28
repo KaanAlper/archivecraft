@@ -1,9 +1,9 @@
 //! What the file list shows: the items of a disk folder, or of a folder inside an archive.
 
 use crate::settings::ListPrefs;
+use archivecraft_engine::model::Listing;
 use archivecraft_engine::model::format::looks_like_archive;
 use archivecraft_engine::model::util::type_label;
-use archivecraft_engine::model::Listing;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -53,7 +53,17 @@ pub enum SortKey {
 
 impl SortKey {
     /// The orders offered in the list's right-click menu.
-    pub const MENU: [SortKey; 9] = [SortKey::Name, SortKey::Size, SortKey::Packed, SortKey::Kind, SortKey::Modified, SortKey::Created, SortKey::Accessed, SortKey::Attributes, SortKey::Stored];
+    pub const MENU: [SortKey; 9] = [
+        SortKey::Name,
+        SortKey::Size,
+        SortKey::Packed,
+        SortKey::Kind,
+        SortKey::Modified,
+        SortKey::Created,
+        SortKey::Accessed,
+        SortKey::Attributes,
+        SortKey::Stored,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -121,7 +131,22 @@ pub fn disk_rows(dir: &std::path::Path, prefs: &ListPrefs) -> std::io::Result<Ve
         };
         let is_archive = !is_dir && looks_like_archive(&name);
         let order = rows.len();
-        rows.push(Row { kind: crate::tl!(&type_label(&name, is_dir)), name, is_dir, is_archive, size, packed: None, modified, crc: None, locked: false, target: RowRef::Disk(path), created, accessed, attrs, order });
+        rows.push(Row {
+            kind: crate::tl!(&type_label(&name, is_dir)),
+            name,
+            is_dir,
+            is_archive,
+            size,
+            packed: None,
+            modified,
+            crc: None,
+            locked: false,
+            target: RowRef::Disk(path),
+            created,
+            accessed,
+            attrs,
+            order,
+        });
     }
     Ok(rows)
 }
@@ -158,7 +183,15 @@ pub fn archive_rows(listing: &Listing, folder: &str) -> Vec<Row> {
         }
         match rest.split_once('/') {
             Some((child, _)) => {
-                let a = dirs.entry(child.to_string()).or_insert(Agg { size: 0, packed: 0, has_packed: false, modified: None, locked: false, explicit_time: None, order: index });
+                let a = dirs.entry(child.to_string()).or_insert(Agg {
+                    size: 0,
+                    packed: 0,
+                    has_packed: false,
+                    modified: None,
+                    locked: false,
+                    explicit_time: None,
+                    order: index,
+                });
                 a.size += e.size;
                 if let Some(p) = e.packed {
                     a.packed += p;
@@ -168,7 +201,15 @@ pub fn archive_rows(listing: &Listing, folder: &str) -> Vec<Row> {
                 a.locked |= e.encrypted;
             }
             None if e.is_dir => {
-                let a = dirs.entry(rest.to_string()).or_insert(Agg { size: 0, packed: 0, has_packed: false, modified: None, locked: false, explicit_time: None, order: index });
+                let a = dirs.entry(rest.to_string()).or_insert(Agg {
+                    size: 0,
+                    packed: 0,
+                    has_packed: false,
+                    modified: None,
+                    locked: false,
+                    explicit_time: None,
+                    order: index,
+                });
                 a.explicit_time = e.modified;
             }
             None => rows.push(Row {
@@ -264,7 +305,11 @@ pub fn natural(a: &str, b: &str) -> std::cmp::Ordering {
                     n2.push(d);
                     y.next();
                 }
-                let o = n1.trim_start_matches('0').len().cmp(&n2.trim_start_matches('0').len()).then_with(|| n1.trim_start_matches('0').cmp(n2.trim_start_matches('0')));
+                let o = n1
+                    .trim_start_matches('0')
+                    .len()
+                    .cmp(&n2.trim_start_matches('0').len())
+                    .then_with(|| n1.trim_start_matches('0').cmp(n2.trim_start_matches('0')));
                 if o != std::cmp::Ordering::Equal {
                     return o;
                 }
@@ -302,7 +347,16 @@ mod tests {
         b.size = 5;
         b.packed = Some(5);
         let c = Entry::new("top.txt", false);
-        let l = Listing { format: Format::Zip, entries: vec![a, b, c], comment: None, solid: false, names_encrypted: false, volumes: 1, archive_size: 0, methods: vec![] };
+        let l = Listing {
+            format: Format::Zip,
+            entries: vec![a, b, c],
+            comment: None,
+            solid: false,
+            names_encrypted: false,
+            volumes: 1,
+            archive_size: 0,
+            methods: vec![],
+        };
         let root = archive_rows(&l, "");
         assert_eq!(root.len(), 3);
         let docs = root.iter().find(|r| r.name == "docs").unwrap();

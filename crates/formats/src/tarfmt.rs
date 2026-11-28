@@ -7,8 +7,8 @@ use archivecraft_model::{CreateOptions, Entry, Error, Format, Listing, Result};
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::Path;
-use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 use std::time::SystemTime;
 
 // ---------------------------------------------------------------- tar family
@@ -19,9 +19,7 @@ fn tar_stream(path: &Path, format: Format) -> Result<Box<dyn Read>> {
         Format::Tar => Box::new(r),
         Format::TarGz => Box::new(flate2::read::MultiGzDecoder::new(r)),
         Format::TarXz => Box::new(lzma_rust2::XzReader::new(r, true)),
-        Format::TarZst => Box::new(
-            ruzstd::decoding::StreamingDecoder::new(r).map_err(|e| Error::Corrupt(format!("zstd: {e}")))?,
-        ),
+        Format::TarZst => Box::new(ruzstd::decoding::StreamingDecoder::new(r).map_err(|e| Error::Corrupt(format!("zstd: {e}")))?),
         _ => return Err(Error::Unsupported("not a tar format".into())),
     })
 }
@@ -102,7 +100,6 @@ pub(crate) fn visit(path: &Path, format: Format, want: Want, f: VisitFn) -> Resu
     Ok(())
 }
 
-
 // ---------------------------------------------------------------- tar family
 
 enum Compressor {
@@ -110,7 +107,12 @@ enum Compressor {
     Gz(flate2::write::GzEncoder<Out>),
     Xz(Box<lzma_rust2::XzWriter<Out>>),
     /// Zstandard: the tar is spooled to a temporary file and compressed at the end.
-    Zst { spool: BufWriter<File>, spool_path: tempfile::TempPath, out: Out, level: u32 },
+    Zst {
+        spool: BufWriter<File>,
+        spool_path: tempfile::TempPath,
+        out: Out,
+        level: u32,
+    },
 }
 
 impl Compressor {

@@ -1,7 +1,7 @@
 //! Look inside a file without unpacking it: text (with encoding detection), pictures, or a
 //! hexadecimal dump for anything else.
 
-use super::{window, Flow};
+use super::{Flow, window};
 use crate::settings::Viewer as ViewerPrefs;
 use crate::state::App;
 use crate::{tf, tl};
@@ -35,7 +35,12 @@ pub fn decode_text(data: &[u8], detect: bool) -> Option<(String, &'static str)> 
     }
     if detect && data.len() >= 2 && (data.starts_with(&[0xFF, 0xFE]) || data.starts_with(&[0xFE, 0xFF])) {
         let le = data[0] == 0xFF;
-        let units: Vec<u16> = data[2..].as_chunks::<2>().0.iter().map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
+        let units: Vec<u16> = data[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) })
+            .collect();
         return Some((String::from_utf16_lossy(&units), if le { "UTF-16 LE" } else { "UTF-16 BE" }));
     }
     let sample = &data[..data.len().min(8192)];
@@ -72,7 +77,11 @@ impl Viewer {
         let body = if let Ok(img) = image::load_from_memory(&data) {
             let rgba = img.to_rgba8();
             let size = [rgba.width() as usize, rgba.height() as usize];
-            let tex = ctx.load_texture(format!("ac-view-{name}"), egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()), egui::TextureOptions::LINEAR);
+            let tex = ctx.load_texture(
+                format!("ac-view-{name}"),
+                egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()),
+                egui::TextureOptions::LINEAR,
+            );
             Body::Picture(tex, size)
         } else if let Some((t, enc)) = decode_text(&data, prefs.detect_encoding) {
             Body::Text(t, enc)
@@ -109,7 +118,11 @@ impl Viewer {
                 }
                 match &mut self.body {
                     Body::Text(t, _) => {
-                        let mut te = egui::TextEdit::multiline(t).font(egui::TextStyle::Monospace).desired_width(if self.wrap { ui.available_width() } else { f32::INFINITY });
+                        let mut te = egui::TextEdit::multiline(t).font(egui::TextStyle::Monospace).desired_width(if self.wrap {
+                            ui.available_width()
+                        } else {
+                            f32::INFINITY
+                        });
                         if !self.wrap {
                             te = te.desired_width(10_000.0);
                         }

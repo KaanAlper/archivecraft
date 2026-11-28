@@ -3,7 +3,7 @@
 
 use crate::volumes;
 use crate::{isofmt, rarfmt, sevenzfmt, tarfmt, zipfmt};
-use archivecraft_model::{normalize_name, Entry, Error, Format, Listing, Result};
+use archivecraft_model::{Entry, Error, Format, Listing, Result, normalize_name};
 use std::io::Read;
 use std::path::Path;
 

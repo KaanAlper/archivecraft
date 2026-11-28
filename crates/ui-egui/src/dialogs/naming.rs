@@ -1,6 +1,6 @@
 //! Ask for a name: a new folder in the current disk folder, or a new name for one item.
 
-use super::{ok_cancel, Flow};
+use super::{Flow, ok_cancel};
 use crate::rows::RowRef;
 use crate::state::App;
 use crate::tl;

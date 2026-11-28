@@ -90,7 +90,12 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, ink: Color32) {
             let b = at(r, 0.94, 0.5);
             let up = vec2(0.0, r.height() * 0.38);
             for sign in [-1.0, 1.0] {
-                p.add(CubicBezierShape::from_points_stroke([a, a + vec2(r.width() * 0.25, 0.0) + up * sign, b - vec2(r.width() * 0.25, 0.0) + up * sign, b], false, Color32::TRANSPARENT, s));
+                p.add(CubicBezierShape::from_points_stroke(
+                    [a, a + vec2(r.width() * 0.25, 0.0) + up * sign, b - vec2(r.width() * 0.25, 0.0) + up * sign, b],
+                    false,
+                    Color32::TRANSPARENT,
+                    s,
+                ));
             }
             p.circle_filled(c, r.width() * 0.17, SKY);
             p.circle_filled(c, r.width() * 0.07, ink);
@@ -140,7 +145,13 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, ink: Color32) {
             }
         }
         Icon::Folder => {
-            poly(p, r, &[(0.06, 0.22), (0.38, 0.22), (0.46, 0.32), (0.94, 0.32), (0.94, 0.86), (0.06, 0.86)], AMBER, Stroke::new(w * 0.8, AMBER_DARK));
+            poly(
+                p,
+                r,
+                &[(0.06, 0.22), (0.38, 0.22), (0.46, 0.32), (0.94, 0.32), (0.94, 0.86), (0.06, 0.86)],
+                AMBER,
+                Stroke::new(w * 0.8, AMBER_DARK),
+            );
             p.rect_filled(sub(r, 0.06, 0.42, 0.94, 0.86), CornerRadius::same(1), Color32::from_rgb(0xF0, 0xBD, 0x5E));
         }
         Icon::File => {

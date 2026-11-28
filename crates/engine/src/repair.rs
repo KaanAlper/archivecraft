@@ -6,8 +6,8 @@ use archivecraft_model::{CreateOptions, Ctl, Entry, Error, Format, Result};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum RepairMethod {
@@ -55,21 +55,35 @@ pub fn repair(archive: &Path, out_dir: &Path, treat_as: Option<Format>, password
             ctl.info(&label, format!("rebuilt {} damaged block(s) from recovery data", v.damaged_slices));
             return Ok(RepairReport { method: RepairMethod::RecoveryData, output: out });
         }
-        ctl.warn(&label, format!("{} damaged blocks, {} recovery blocks: not enough; saving what can be read instead", v.damaged_slices, v.recovery_slices));
+        ctl.warn(
+            &label,
+            format!("{} damaged blocks, {} recovery blocks: not enough; saving what can be read instead", v.damaged_slices, v.recovery_slices),
+        );
     } else {
         ctl.info(&label, "no recovery data found; saving what can be read");
     }
-    let format = treat_as.or_else(|| formats::detect::detect(archive)).ok_or_else(|| Error::Unsupported("the archive type cannot be recognised; choose it by hand".into()))?;
+    let format = treat_as
+        .or_else(|| formats::detect::detect(archive))
+        .ok_or_else(|| Error::Unsupported("the archive type cannot be recognised; choose it by hand".into()))?;
     if !format.can_write() {
         return Err(Error::Unsupported(format!("{} archives can be repaired only with recovery data", format.label())));
     }
     fs::create_dir_all(out_dir)?;
     let out = repaired_name(archive, out_dir);
-    let opts = CreateOptions { format, password: password.map(str::to_string).filter(|_| format.supports_password()), store_patterns: Vec::new(), ..CreateOptions::default() };
+    let opts = CreateOptions {
+        format,
+        password: password.map(str::to_string).filter(|_| format.supports_password()),
+        store_patterns: Vec::new(),
+        ..CreateOptions::default()
+    };
     let count = Arc::new(AtomicU64::new(0));
     let mut sink = open_sink(&out, &opts, count)?;
     ctl.stage("Saving readable items");
-    let (saved, lost) = if format == Format::Zip { archivecraft_formats::zipfmt::salvage(archive, sink.as_mut(), ctl, &label)? } else { salvage_generic(archive, password, sink.as_mut(), ctl, &label)? };
+    let (saved, lost) = if format == Format::Zip {
+        archivecraft_formats::zipfmt::salvage(archive, sink.as_mut(), ctl, &label)?
+    } else {
+        salvage_generic(archive, password, sink.as_mut(), ctl, &label)?
+    };
     sink.finish()?;
     ctl.info(&label, format!("saved {saved} item(s), lost {lost}"));
     Ok(RepairReport { method: RepairMethod::Salvage { saved, lost }, output: vec![out] })

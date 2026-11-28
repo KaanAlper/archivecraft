@@ -143,7 +143,8 @@ pub fn window(ctx: &egui::Context, title: impl Into<egui::WidgetText>, id: &str)
     if standalone(ctx) {
         let name = title.text().to_string();
         ctx.data_mut(|d| d.get_temp_mut_or_default::<Vec<(egui::Id, String)>>(egui::Id::unique(STANDALONE_DRAWN)).push((win_id, name)));
-        let frame = egui::Frame::window(&ctx.global_style()).shadow(egui::Shadow::NONE).stroke(egui::Stroke::NONE).corner_radius(0.0).inner_margin(12.0);
+        let frame =
+            egui::Frame::window(&ctx.global_style()).shadow(egui::Shadow::NONE).stroke(egui::Stroke::NONE).corner_radius(0.0).inner_margin(12.0);
         return egui::Window::new(title)
             .id(win_id)
             .title_bar(false)
@@ -223,12 +224,7 @@ pub fn ok_cancel(ui: &mut egui::Ui, ok_label: &str, ok_enabled: bool) -> (bool, 
 
 /// Single-line text edit filling the remaining width to the left of `right_controls`.
 /// Controls are added right-to-left (rightmost first) so the row never overflows `available_width`.
-pub fn text_row(
-    ui: &mut egui::Ui,
-    text: &mut String,
-    hint: Option<&str>,
-    right_controls: impl FnOnce(&mut egui::Ui, &str),
-) -> egui::Response {
+pub fn text_row(ui: &mut egui::Ui, text: &mut String, hint: Option<&str>, right_controls: impl FnOnce(&mut egui::Ui, &str)) -> egui::Response {
     let row_size = egui::vec2(ui.available_width().max(0.0), ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(row_size, egui::Layout::right_to_left(egui::Align::Center), |ui| {
         right_controls(ui, text.as_str());
@@ -253,7 +249,8 @@ mod tests {
         let id = egui::Id::unique(id_str);
         let mut sizes = Vec::new();
         for _ in 0..10 {
-            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
+            let input =
+                egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
             let mut out = ctx.run_ui(input, |ui| {
                 let ctx = ui.ctx().clone();
                 draw(&mut app, &ctx);
@@ -263,9 +260,10 @@ mod tests {
             sizes.push(sz);
         }
         if let (Some(Some(f)), Some(Some(l))) = (sizes.get(2), sizes.last())
-            && ((l.x - f.x).abs() >= 2.0 || (l.y - f.y).abs() >= 2.0) {
-                return Some(format!("{name} grew! frame2={f:?} frame9={l:?}"));
-            }
+            && ((l.x - f.x).abs() >= 2.0 || (l.y - f.y).abs() >= 2.0)
+        {
+            return Some(format!("{name} grew! frame2={f:?} frame9={l:?}"));
+        }
         None
     }
 
@@ -362,7 +360,8 @@ mod tests {
         let mut title = None;
         let mut commands = Vec::new();
         for _ in 0..5 {
-            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640.0, 480.0))), ..Default::default() };
+            let input =
+                egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640.0, 480.0))), ..Default::default() };
             let mut out = ctx.run_ui(input, |ui| {
                 let ctx = ui.ctx().clone();
                 let mut d = add::AddDialog::new(&app, vec![PathBuf::from("/tmp/a.txt")]);

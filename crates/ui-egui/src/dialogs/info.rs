@@ -1,11 +1,11 @@
 //! Archive details: totals, compression ratio with a bar, and the archive's note (view/edit for
 //! ZIP).
 
-use super::{tabs, window, Flow};
+use super::{Flow, tabs, window};
 use crate::state::{App, Pick};
 use crate::{icons, tl};
-use archivecraft_engine::model::util::group_digits;
 use archivecraft_engine::model::Listing;
+use archivecraft_engine::model::util::group_digits;
 use archivecraft_engine::{formats, par2};
 use std::path::{Path, PathBuf};
 
@@ -37,7 +37,13 @@ impl InfoDialog {
             ui.painter().rect_filled(bar, egui::CornerRadius::same(3), icons::AMBER.gamma_multiply(0.35));
             let fill = egui::Rect::from_min_max(egui::pos2(bar.left(), bar.bottom() - bar.height() * ratio), bar.max);
             ui.painter().rect_filled(fill, egui::CornerRadius::same(3), icons::TEAL);
-            ui.painter().text(egui::pos2(bar.right() + 3.0, fill.top()), egui::Align2::LEFT_CENTER, format!("{}%", l.ratio_percent()), egui::FontId::proportional(12.0), ui.visuals().strong_text_color());
+            ui.painter().text(
+                egui::pos2(bar.right() + 3.0, fill.top()),
+                egui::Align2::LEFT_CENTER,
+                format!("{}%", l.ratio_percent()),
+                egui::FontId::proportional(12.0),
+                ui.visuals().strong_text_color(),
+            );
             ui.add_space(18.0);
             ui.vertical(|ui| {
                 ui.heading(tl!(l.format.describe()));
@@ -97,13 +103,23 @@ impl InfoDialog {
                         let editable = l.format.supports_comment();
                         let wrap = app.prefs.get().interface.wrap_comment;
                         ui.label(tl!("The archive's note"));
-                        ui.add_enabled(editable, egui::TextEdit::multiline(&mut self.comment).desired_rows(12).desired_width(if wrap { f32::INFINITY } else { 2000.0 }));
+                        ui.add_enabled(
+                            editable,
+                            egui::TextEdit::multiline(&mut self.comment).desired_rows(12).desired_width(if wrap { f32::INFINITY } else { 2000.0 }),
+                        );
                         if !editable {
                             ui.label(egui::RichText::new(tl!("Only ZIP archives can hold a note.")).weak());
                         }
                         ui.horizontal(|ui| {
                             if ui.add_enabled(editable, egui::Button::new(tl!("Load from a text file…"))).clicked() {
-                                app.pick(Pick::InfoCommentFile, craft_dialogs::Kind::Open { multiple: false }, tl!("Text file with the note"), None, None, false);
+                                app.pick(
+                                    Pick::InfoCommentFile,
+                                    craft_dialogs::Kind::Open { multiple: false },
+                                    tl!("Text file with the note"),
+                                    None,
+                                    None,
+                                    false,
+                                );
                             }
                             if ui.add_enabled(editable && self.comment != self.original, egui::Button::new(tl!("Save the note"))).clicked() {
                                 app.start_comment(self.path.clone(), self.comment.clone());

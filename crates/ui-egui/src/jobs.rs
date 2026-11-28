@@ -3,8 +3,8 @@
 //! window answers.
 
 use archivecraft_engine::model::{Answer, Ctl, Question};
-use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

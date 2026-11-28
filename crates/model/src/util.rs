@@ -33,10 +33,7 @@ pub fn wildcard(pattern: &str, text: &str) -> bool {
 
 /// Split a list typed by a person ("*.jpg *.png; notes*") into patterns.
 pub fn parse_patterns(s: &str) -> Vec<String> {
-    s.split(|c: char| c.is_whitespace() || c == ';' || c == ',')
-        .filter(|p| !p.is_empty())
-        .map(|p| p.to_string())
-        .collect()
+    s.split(|c: char| c.is_whitespace() || c == ';' || c == ',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect()
 }
 
 pub fn join_patterns(p: &[String]) -> String {
@@ -139,11 +136,14 @@ impl LocaleStyle {
         let region = base.split(['_', '-']).nth(1).unwrap_or("").to_ascii_uppercase();
         let (group, decimal) = match lang.as_str() {
             "tr" | "de" | "es" | "it" | "pt" | "nl" | "id" | "da" | "el" | "ro" | "hr" | "sl" | "sr" | "vi" | "is" => ('.', ','),
-            "fr" | "ru" | "pl" | "cs" | "sk" | "sv" | "nb" | "nn" | "no" | "fi" | "hu" | "uk" | "bg" | "lt" | "lv" | "et" | "be" | "kk" => ('\u{202F}', ','),
+            "fr" | "ru" | "pl" | "cs" | "sk" | "sv" | "nb" | "nn" | "no" | "fi" | "hu" | "uk" | "bg" | "lt" | "lv" | "et" | "be" | "kk" => {
+                ('\u{202F}', ',')
+            }
             _ => (',', '.'),
         };
         let date = match lang.as_str() {
-            "tr" | "de" | "ru" | "pl" | "cs" | "sk" | "fi" | "nb" | "nn" | "no" | "da" | "uk" | "bg" | "hr" | "sl" | "sr" | "ro" | "lv" | "et" | "be" | "kk" | "is" => DateOrder::DayDot,
+            "tr" | "de" | "ru" | "pl" | "cs" | "sk" | "fi" | "nb" | "nn" | "no" | "da" | "uk" | "bg" | "hr" | "sl" | "sr" | "ro" | "lv" | "et"
+            | "be" | "kk" | "is" => DateOrder::DayDot,
             "fr" | "es" | "it" | "pt" | "el" | "vi" | "id" => DateOrder::DaySlash,
             "en" if region == "US" => DateOrder::MonthSlash,
             "en" if ["GB", "AU", "NZ", "IE", "IN", "ZA"].contains(&region.as_str()) => DateOrder::DaySlash,
@@ -242,11 +242,7 @@ pub fn unix_secs(t: SystemTime) -> u64 {
 }
 
 pub fn from_unix_secs(s: i64) -> Option<SystemTime> {
-    if s >= 0 {
-        UNIX_EPOCH.checked_add(Duration::from_secs(s as u64))
-    } else {
-        UNIX_EPOCH.checked_sub(Duration::from_secs(s.unsigned_abs()))
-    }
+    if s >= 0 { UNIX_EPOCH.checked_add(Duration::from_secs(s as u64)) } else { UNIX_EPOCH.checked_sub(Duration::from_secs(s.unsigned_abs())) }
 }
 
 /// A friendly file type text from the name.
@@ -294,7 +290,6 @@ pub fn is_first_volume(path: &Path) -> bool {
 pub fn part_name(base: &Path, index: usize) -> PathBuf {
     PathBuf::from(format!("{}.{:03}", base.display(), index))
 }
-
 
 #[cfg(test)]
 mod tests {

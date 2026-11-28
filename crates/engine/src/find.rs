@@ -133,11 +133,7 @@ pub fn find(root: &Path, q: &FindQuery, ctl: &Ctl, on_hit: &mut dyn FnMut(Hit)) 
             }
             ctl.item(&p.display().to_string(), meta.len());
             if q.in_files && name_ok(q, &name) {
-                let hit = if n.is_empty() {
-                    true
-                } else {
-                    fs::File::open(&p).map(|mut f| stream_contains_any(&mut f, &n, fold)).unwrap_or(false)
-                };
+                let hit = if n.is_empty() { true } else { fs::File::open(&p).map(|mut f| stream_contains_any(&mut f, &n, fold)).unwrap_or(false) };
                 if hit {
                     count += 1;
                     on_hit(Hit { file: p.clone(), inner: None, size: meta.len() });

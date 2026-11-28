@@ -16,7 +16,8 @@ pub struct BenchResult {
 
 /// Data that compresses like a mix of documents and binaries.
 pub fn sample_data(size: usize) -> Vec<u8> {
-    let words: [&[u8]; 12] = [b"archive ", b"craft ", b"folder ", b"the ", b"data ", b"pack ", b"stream ", b"of ", b"and ", b"bytes ", b"level ", b"\n"];
+    let words: [&[u8]; 12] =
+        [b"archive ", b"craft ", b"folder ", b"the ", b"data ", b"pack ", b"stream ", b"of ", b"and ", b"bytes ", b"level ", b"\n"];
     let mut out = Vec::with_capacity(size);
     let mut x: u32 = 0x2545_F491;
     while out.len() < size {

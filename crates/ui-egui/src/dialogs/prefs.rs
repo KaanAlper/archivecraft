@@ -1,12 +1,12 @@
 //! Preferences, with a category list on the left. Changes apply on OK.
 
-use super::{group, ok_cancel, Flow};
+use super::{Flow, group, ok_cancel};
 use crate::settings::{ColumnSet, ListKind, Prefs, ThemeMode, UnderlineMode, ViewerKind, WipeTemp};
 use crate::state::{App, Pick};
 use crate::{tf, tl};
 use archivecraft_engine::integration::{self, Places, Targets};
 use archivecraft_engine::model::util::{human_size, parse_size};
-use archivecraft_engine::model::{format::LEVELS, Format, Overwrite};
+use archivecraft_engine::model::{Format, Overwrite, format::LEVELS};
 use std::path::PathBuf;
 
 pub struct PrefsDialog {
@@ -31,14 +31,24 @@ impl PrefsDialog {
         let draft = app.prefs.get().clone();
         let presets_text = draft.compression.volume_presets.iter().map(|v| format!("{}m", v / (1024 * 1024))).collect::<Vec<_>>().join(" ");
         let defaults = Places::for_user().map(|p| integration::current_defaults(&p)).unwrap_or_default();
-        let (cols_disk, cols_archive, font_size, font_mono, font_bold) = (
-            draft.list.disk_cols.clone(),
-            draft.list.archive_cols.clone(),
-            draft.list.font_size,
-            draft.list.font_mono,
-            draft.list.font_bold,
-        );
-        PrefsDialog { draft, page: 0, presets_text, defaults, integration_note: None, columns_open: false, cols_disk, cols_archive, font_open: false, font_size, font_mono, font_bold, ctx_items_open: false, ctx_items_backup: None }
+        let (cols_disk, cols_archive, font_size, font_mono, font_bold) =
+            (draft.list.disk_cols.clone(), draft.list.archive_cols.clone(), draft.list.font_size, draft.list.font_mono, draft.list.font_bold);
+        PrefsDialog {
+            draft,
+            page: 0,
+            presets_text,
+            defaults,
+            integration_note: None,
+            columns_open: false,
+            cols_disk,
+            cols_archive,
+            font_open: false,
+            font_size,
+            font_mono,
+            font_bold,
+            ctx_items_open: false,
+            ctx_items_backup: None,
+        }
     }
 
     pub fn set_folder(&mut self, slot: u8, p: PathBuf) {
@@ -131,11 +141,13 @@ impl PrefsDialog {
                             ui.radio_value(&mut d.compression.format, f, tl!(f.label()));
                         }
                     });
-                    egui::ComboBox::from_id_salt("ac-pref-level").selected_text(tl!(archivecraft_engine::model::format::level_name(d.compression.level))).show_ui(ui, |ui| {
-                        for (l, n) in LEVELS {
-                            ui.selectable_value(&mut d.compression.level, l, n);
-                        }
-                    });
+                    egui::ComboBox::from_id_salt("ac-pref-level")
+                        .selected_text(tl!(archivecraft_engine::model::format::level_name(d.compression.level)))
+                        .show_ui(ui, |ui| {
+                            for (l, n) in LEVELS {
+                                ui.selectable_value(&mut d.compression.level, l, n);
+                            }
+                        });
                 });
                 group(ui, &tl!("Part sizes offered for splitting"), |ui| {
                     ui.text_edit_singleline(&mut self.presets_text);
@@ -295,7 +307,10 @@ impl PrefsDialog {
                     });
                 });
                 ui.add_space(4.0);
-                ui.label(egui::RichText::new(tl!("Always on: names that would leave the destination folder are refused, and links are never followed.")).weak());
+                ui.label(
+                    egui::RichText::new(tl!("Always on: names that would leave the destination folder are refused, and links are never followed."))
+                        .weak(),
+                );
             }
             _ => self.integration_page(ui),
         }
@@ -315,7 +330,8 @@ impl PrefsDialog {
         ui.columns(2, |c| {
             group(&mut c[0], &tl!("Associate ArchiveCraft with"), |ui| {
                 ui.set_min_height(260.0);
-                let labels: Vec<&str> = integration::ASSOCIATIONS.iter().filter(|(l, _, _)| *l != "RAR" || cfg!(feature = "rar")).map(|(l, _, _)| *l).collect();
+                let labels: Vec<&str> =
+                    integration::ASSOCIATIONS.iter().filter(|(l, _, _)| *l != "RAR" || cfg!(feature = "rar")).map(|(l, _, _)| *l).collect();
                 egui::Grid::new("ac-assoc-grid").num_columns(2).spacing([18.0, 4.0]).show(ui, |ui| {
                     for (i, label) in labels.iter().enumerate() {
                         let mut on = self.defaults.iter().any(|d| d == label);
