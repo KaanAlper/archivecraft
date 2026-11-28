@@ -1228,6 +1228,7 @@ impl App {
 impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         raw.events.append(&mut self.inject);
+        dialogs::note_escape(ctx, raw);
         ctx.set_theme(match self.prefs.get().interface.theme {
             ThemeMode::System => egui::ThemePreference::System,
             ThemeMode::Light => egui::ThemePreference::Light,

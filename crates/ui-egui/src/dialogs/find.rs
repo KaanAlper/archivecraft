@@ -105,7 +105,7 @@ impl FindDialog {
                 if ui.add(egui::Button::new(tl!("Save")).min_size(btn_size)).clicked() {
                     save = true;
                 }
-                if ui.add(egui::Button::new(tl!("Cancel")).min_size(btn_size)).clicked() {
+                if ui.add(egui::Button::new(tl!("Cancel")).min_size(btn_size)).clicked() || super::escape(ui) {
                     flow = Flow::Close;
                 }
                 if ui.add_enabled(!self.root.trim().is_empty(), egui::Button::new(tl!("Search")).min_size(btn_size)).clicked() {
@@ -177,7 +177,7 @@ impl FoundWindow {
                 }
             });
             ui.separator();
-            if ui.button(tl!("Close")).clicked() {
+            if ui.button(tl!("Close")).clicked() || super::escape(ui) {
                 flow = Flow::Close;
             }
         });

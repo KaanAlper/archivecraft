@@ -84,7 +84,7 @@ impl IntegrationOffer {
             });
             ui.separator();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(tl!("Not now")).clicked() {
+                if ui.button(tl!("Not now")).clicked() || super::escape(ui) {
                     app.prefs.update(|p| p.integration.offered = true);
                     flow = Flow::Close;
                 }

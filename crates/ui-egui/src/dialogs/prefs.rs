@@ -523,7 +523,7 @@ impl PrefsDialog {
             ui.separator();
             let btn = egui::vec2(88.0, 26.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(tl!("Cancel")).min_size(btn)).clicked() {
+                if ui.add(egui::Button::new(tl!("Cancel")).min_size(btn)).clicked() || super::escape(ui) {
                     if let Some(prev) = self.ctx_items_backup.take() {
                         self.draft.integration.items = prev;
                     }
@@ -567,7 +567,7 @@ impl PrefsDialog {
                     self.cols_disk = ColumnSet::disk_default();
                     self.cols_archive = ColumnSet::archive_default();
                 }
-                if ui.add(egui::Button::new(tl!("Cancel")).min_size(btn)).clicked() {
+                if ui.add(egui::Button::new(tl!("Cancel")).min_size(btn)).clicked() || super::escape(ui) {
                     self.columns_open = false;
                 }
                 if ui.add(egui::Button::new(tl!("OK")).min_size(btn)).clicked() {
@@ -620,7 +620,7 @@ impl PrefsDialog {
                     self.font_mono = false;
                     self.font_bold = false;
                 }
-                if ui.add(egui::Button::new(tl!("Cancel")).min_size(btn)).clicked() {
+                if ui.add(egui::Button::new(tl!("Cancel")).min_size(btn)).clicked() || super::escape(ui) {
                     self.font_open = false;
                 }
                 if ui.add(egui::Button::new(tl!("OK")).min_size(btn)).clicked() {

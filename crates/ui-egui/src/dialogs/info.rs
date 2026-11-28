@@ -131,7 +131,7 @@ impl InfoDialog {
             }
             ui.separator();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(tl!("Close")).min_size(egui::vec2(88.0, 26.0))).clicked() {
+                if ui.add(egui::Button::new(tl!("Close")).min_size(egui::vec2(88.0, 26.0))).clicked() || super::escape(ui) {
                     flow = Flow::Close;
                 }
             });

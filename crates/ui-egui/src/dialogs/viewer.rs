@@ -138,7 +138,7 @@ impl Viewer {
                     }
                 }
             });
-            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            if super::escape(ui) {
                 flow = Flow::Close;
             }
         });

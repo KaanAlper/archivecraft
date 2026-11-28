@@ -210,13 +210,43 @@ pub fn group<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui) 
         .inner
 }
 
-/// OK / Cancel buttons at the bottom right; returns (ok, cancel).
+/// Escape pressed for the dialog drawn in `ui`. Only the front-most modal takes it, or, with no
+/// modal open, the front-most window; and not while a drop-down or menu is open, which Escape
+/// closes first. The key is consumed, so one press closes one dialog.
+pub fn escape(ui: &egui::Ui) -> bool {
+    let ctx = ui.ctx();
+    let me = ui.layer_id();
+    let front = match ctx.memory(|m| m.top_modal_layer()) {
+        Some(top) => top == me,
+        None => ctx.memory(|m| m.areas().top_layer_id(egui::Order::Middle)) == Some(me),
+    };
+    front && !egui::Popup::is_any_open(ctx) && take_escape(ctx)
+}
+
+const ESCAPE_SEEN: &str = "ac-escape-seen";
+
+/// Notes whether this frame's raw input has an Escape press. The Craft runtime's key stage can take
+/// Escape out of egui's input before the app's code runs, so `raw_input_hook` records it first.
+pub fn note_escape(ctx: &egui::Context, raw: &egui::RawInput) {
+    let pressed =
+        raw.events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::Escape, pressed: true, modifiers, .. } if !modifiers.any()));
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(ESCAPE_SEEN), pressed));
+}
+
+/// Takes this frame's Escape press, once: from the note, or from egui's input when it is still there.
+fn take_escape(ctx: &egui::Context) -> bool {
+    let noted = ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique(ESCAPE_SEEN))).unwrap_or(false);
+    let in_input = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    noted || in_input
+}
+
+/// OK / Cancel buttons at the bottom right; returns (ok, cancel). Escape counts as Cancel.
 pub fn ok_cancel(ui: &mut egui::Ui, ok_label: &str, ok_enabled: bool) -> (bool, bool) {
     let mut out = (false, false);
     let btn_size = egui::vec2(88.0, 26.0);
     ui.separator();
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        out.1 = ui.add(egui::Button::new(crate::tl!("Cancel")).min_size(btn_size)).clicked();
+        out.1 = ui.add(egui::Button::new(crate::tl!("Cancel")).min_size(btn_size)).clicked() || escape(ui);
         out.0 = ui.add_enabled(ok_enabled, egui::Button::new(ok_label).min_size(btn_size)).clicked();
     });
     out
@@ -381,5 +411,72 @@ mod tests {
         assert!(!title.is_empty());
         assert!(commands.iter().any(|c| matches!(c, egui::ViewportCommand::Title(t) if *t == title)));
         assert!(commands.iter().any(|c| matches!(c, egui::ViewportCommand::InnerSize(_))));
+    }
+
+    fn frame(ctx: &egui::Context, app: &mut App, escape: bool) {
+        let key = |pressed| egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE };
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))),
+            events: if escape { vec![key(true), key(false)] } else { vec![] },
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| show_all(app, &ui.ctx().clone()));
+        out.textures_delta.clear();
+    }
+
+    #[test]
+    fn escape_closes_only_the_front_dialog() {
+        let ctx = egui::Context::default();
+        let mut app = App::new(&ctx, Launch::default());
+        app.ui_state.convert = Some(tools::ConvertDialog::new(vec![PathBuf::from("/tmp/a.zip")], PathBuf::from("/tmp")));
+        app.ui_state.confirm = Some(tools::Confirm::recycle(vec![PathBuf::from("/tmp/does-not-matter")]));
+        for _ in 0..3 {
+            frame(&ctx, &mut app, false);
+        }
+        // The question is a modal over the window: the first Escape answers it, and only it.
+        frame(&ctx, &mut app, true);
+        assert!(app.ui_state.confirm.is_none(), "Escape should close the modal question");
+        assert!(app.ui_state.convert.is_some(), "the window under the modal must stay open");
+        for _ in 0..2 {
+            frame(&ctx, &mut app, false);
+        }
+        // The next Escape reaches the window.
+        frame(&ctx, &mut app, true);
+        assert!(app.ui_state.convert.is_none(), "a second Escape should close the window");
+    }
+
+    #[test]
+    fn escape_cancels_every_kind_of_dialog() {
+        type Setup = fn(&mut App);
+        type IsOpen = fn(&App) -> bool;
+        let cases: &[(&str, Setup, IsOpen)] = &[
+            ("add", |a| a.ui_state.add = Some(add::AddDialog::new(a, vec![PathBuf::from("/tmp/a.txt")])), |a| a.ui_state.add.is_some()),
+            (
+                "extract",
+                |a| a.ui_state.extract = Some(extract::ExtractDialog::new(a, vec![PathBuf::from("/tmp/a.zip")], vec![], String::new())),
+                |a| a.ui_state.extract.is_some(),
+            ),
+            ("find", |a| a.ui_state.find = Some(find::FindDialog::new(PathBuf::from("/tmp"))), |a| a.ui_state.find.is_some()),
+            ("repair", |a| a.ui_state.repair = Some(tools::RepairDialog::new(PathBuf::from("/tmp/a.zip"))), |a| a.ui_state.repair.is_some()),
+            ("bench", |a| a.ui_state.bench = Some(tools::BenchWindow::default()), |a| a.ui_state.bench.is_some()),
+            ("bookmarks", |a| a.ui_state.bookmarks = Some(tools::BookmarksWindow::default()), |a| a.ui_state.bookmarks.is_some()),
+            ("wizard", |a| a.ui_state.wizard = Some(wizard::Wizard::default()), |a| a.ui_state.wizard.is_some()),
+            ("prefs", |a| a.ui_state.prefs = Some(prefs::PrefsDialog::new(a)), |a| a.ui_state.prefs.is_some()),
+        ];
+        let mut failures = Vec::new();
+        for (name, setup, is_open) in cases {
+            let ctx = egui::Context::default();
+            let mut app = App::new(&ctx, Launch::default());
+            setup(&mut app);
+            for _ in 0..3 {
+                frame(&ctx, &mut app, false);
+            }
+            assert!(is_open(&app), "{name} did not open");
+            frame(&ctx, &mut app, true);
+            if is_open(&app) {
+                failures.push(*name);
+            }
+        }
+        assert!(failures.is_empty(), "Escape did not close: {failures:?}");
     }
 }

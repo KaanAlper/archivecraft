@@ -43,7 +43,7 @@ impl Confirm {
             });
             ui.separator();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(tl!("No")).clicked() {
+                if ui.button(tl!("No")).clicked() || super::escape(ui) {
                     flow = Flow::Close;
                 }
                 if ui.button(tl!("Yes")).clicked() {
@@ -270,6 +270,7 @@ impl Default for BenchWindow {
 impl BenchWindow {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut open = true;
+        let mut esc = false;
         window(ctx, tl!("Speed test"), "ac-bench").open(&mut open).default_width(480.0).show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
                 for f in Format::WRITABLE {
@@ -304,7 +305,13 @@ impl BenchWindow {
                     ui.end_row();
                 }
             });
+            if super::escape(ui) {
+                esc = true;
+            }
         });
+        if esc {
+            open = false;
+        }
         if open { Flow::Keep } else { Flow::Close }
     }
 }
@@ -320,6 +327,7 @@ impl BookmarksWindow {
         let mut list = app.prefs.get().saved.bookmarks.clone();
         let mut changed = false;
         let mut go = None;
+        let mut esc = false;
         window(ctx, tl!("Bookmarks"), "ac-bookmarks").open(&mut open).default_width(480.0).show(ctx, |ui| {
             if list.is_empty() {
                 ui.label(tl!("No bookmarks yet. Use Bookmarks > Bookmark this place."));
@@ -356,7 +364,13 @@ impl BookmarksWindow {
                     }
                 }
             });
+            if super::escape(ui) {
+                esc = true;
+            }
         });
+        if esc {
+            open = false;
+        }
         if changed {
             app.prefs.update(|p| p.saved.bookmarks = list);
         }

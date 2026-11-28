@@ -154,6 +154,10 @@ pub fn show_job(app: &mut App, ctx: &egui::Context) {
                     b(ui, tl!("Stop"), Answer::Cancel);
                     ui.end_row();
                 });
+                // Escape stops the whole task, never silently skips or replaces a file.
+                if super::escape(ui) {
+                    answer = Some(Answer::Cancel);
+                }
             });
         }
         Question::Password { archive, item, wrong } => {
@@ -310,7 +314,7 @@ impl DiagWindow {
                 let errors = self.items.iter().filter(|d| d.severity == Severity::Error).count();
                 ui.label(tf!("{e} problem(s), {n} note(s) in total", e = errors, n = self.items.len()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button(tl!("Close")).clicked() {
+                    if ui.button(tl!("Close")).clicked() || super::escape(ui) {
                         flow = Flow::Close;
                     }
                     if ui.button(tl!("Copy all")).clicked() {
@@ -350,7 +354,7 @@ impl MessageBox {
             });
             ui.separator();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(tl!("OK")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Escape)) {
+                if ui.button(tl!("OK")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) || super::escape(ui) {
                     flow = Flow::Close;
                 }
             });

@@ -164,7 +164,7 @@ impl Wizard {
                     self.help = !self.help;
                 }
                 ui.add_space(8.0);
-                if ui.add(egui::Button::new(tl!("Cancel")).min_size(btn_size)).clicked() {
+                if ui.add(egui::Button::new(tl!("Cancel")).min_size(btn_size)).clicked() || super::escape(ui) {
                     flow = Flow::Close;
                 }
                 let last = self.step >= self.last_step();
