@@ -148,6 +148,10 @@ enum Cmd {
         /// Only files changed within: day, week, month; or "old" for older than a month.
         #[arg(long)]
         changed: Option<String>,
+        /// Put each input in an archive of its own, named after it. ARCHIVE is then the folder
+        /// they go in, and the type comes from --format (default ZIP).
+        #[arg(long)]
+        each: bool,
     },
     /// Show what is inside.
     #[command(alias = "l", alias = "ls")]
@@ -376,7 +380,7 @@ fn pack_opts(p: &PackArgs, archive: &Path) -> Result<CreateOptions, Error> {
 fn run(cli: Cli) -> Result<usize, Error> {
     let interactive = !cli.yes_no_questions;
     match cli.cmd {
-        Cmd::Create { archive, inputs, pack, volume_size, paths, exclude, store, update, comment, test, recovery, delete_sources, changed } => {
+        Cmd::Create { archive, inputs, pack, volume_size, paths, exclude, store, update, comment, test, recovery, delete_sources, changed, each } => {
             let mut o = pack_opts(&pack, &archive)?;
             o.volume_size = match volume_size {
                 Some(v) => Some(parse_size(&v).ok_or_else(|| Error::other(format!("\"{v}\" is not a size")))?),
@@ -412,6 +416,16 @@ fn run(cli: Cli) -> Result<usize, Error> {
                 Some(x) => return Err(Error::other(format!("--changed takes day, week, month or old, not \"{x}\""))),
             };
             let c = ctl(interactive);
+            if each {
+                std::fs::create_dir_all(&archive)?;
+                for r in archivecraft_engine::batch::create_each(&inputs, &archive, &o, &c)? {
+                    println!("{} item(s) → {}", r.added, r.parts.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", "));
+                    for f in &r.recovery_files {
+                        println!("recovery data: {}", f.display());
+                    }
+                }
+                return Ok(report(&c));
+            }
             let r = ops::create(&inputs, &archive, &o, &c)?;
             println!(
                 "{} item(s) added, {} kept, {} removed → {}",

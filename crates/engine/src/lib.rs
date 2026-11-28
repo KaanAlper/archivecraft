@@ -3,6 +3,7 @@
 //! file-manager integration. Jobs report progress, can be paused or stopped, ask questions and
 //! collect problems through `archivecraft_model::Ctl`. No user interface here.
 
+pub mod batch;
 pub mod bench;
 pub mod find;
 pub mod integration;

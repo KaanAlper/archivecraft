@@ -538,16 +538,7 @@ impl App {
         self.spawn(JobKind::Create, title, move |ctl| {
             let res = if per_file {
                 let dir = archive.parent().map(Path::to_path_buf).unwrap_or_default();
-                let mut out = Vec::new();
-                for s in &sources {
-                    let name = ops::archive_path_for(std::slice::from_ref(s), opts.format);
-                    let a = dir.join(name.file_name().unwrap_or_default());
-                    match ops::create(std::slice::from_ref(s), &a, &opts, ctl) {
-                        Ok(r) => out.push(r),
-                        Err(e) => return Outcome::Created(Err(e), archive),
-                    }
-                }
-                Ok(out)
+                archivecraft_engine::batch::create_each(&sources, &dir, &opts, ctl)
             } else {
                 ops::create(&sources, &archive, &opts, ctl).map(|r| vec![r])
             };
@@ -564,19 +555,7 @@ impl App {
         let dest = opts.dest.clone();
         self.last_extract = Some(dest.clone());
         self.spawn(JobKind::Extract, tf!("Unpacking {name}", name = name), move |ctl| {
-            let mut out = Vec::new();
-            for a in &archives {
-                let mut o = opts.clone();
-                if own_folder {
-                    o.dest = opts.dest.join(ops::folder_for(a).file_name().unwrap_or_default());
-                }
-                let r = ops::extract(a, &o, password.as_deref(), ctl);
-                let stop = matches!(r, Err(Error::Cancelled));
-                out.push((a.clone(), r));
-                if stop {
-                    break;
-                }
-            }
+            let out = archivecraft_engine::batch::extract_many(&archives, &opts, own_folder, password.as_deref(), ctl);
             Outcome::Extracted(out, dest, delete_after)
         });
     }
@@ -622,16 +601,7 @@ impl App {
         }
         let password = self.session_password.clone();
         self.spawn(JobKind::Convert, tl!("Converting archives"), move |ctl| {
-            let mut out = Vec::new();
-            for s in &sources {
-                let stem = file_name(&ops::folder_for(s));
-                let dst = out_dir.join(format!("{stem}.{}", opts.format.extension()));
-                let r = ops::convert(s, &dst, &opts, password.as_deref(), ctl);
-                if r.is_ok() && recycle_originals {
-                    let _ = archivecraft_engine::send_to_recycle_bin(&formats::volumes::volume_parts(s));
-                }
-                out.push((dst, r));
-            }
+            let out = archivecraft_engine::batch::convert_many(&sources, &out_dir, &opts, password.as_deref(), recycle_originals, ctl);
             Outcome::Converted(out)
         });
     }
