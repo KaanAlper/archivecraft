@@ -275,7 +275,7 @@ mod tests {
 
     fn run_dialog_frames<F: FnMut(&mut App, &egui::Context)>(name: &str, id_str: &str, mut draw: F) -> Option<String> {
         let ctx = egui::Context::default();
-        let mut app = App::new(&ctx, Launch::default());
+        let mut app = App::new(&ctx, Launch { headless: true, ..Launch::default() });
         let id = egui::Id::unique(id_str);
         let mut sizes = Vec::new();
         for _ in 0..10 {
@@ -384,7 +384,7 @@ mod tests {
     #[test]
     fn standalone_dialog_is_the_window_itself() {
         let ctx = egui::Context::default();
-        let mut app = App::new(&ctx, Launch::default());
+        let mut app = App::new(&ctx, Launch { headless: true, ..Launch::default() });
         set_standalone(&ctx, true);
         let id = egui::Id::unique("ac-add");
         let mut title = None;
@@ -427,7 +427,7 @@ mod tests {
     #[test]
     fn escape_closes_only_the_front_dialog() {
         let ctx = egui::Context::default();
-        let mut app = App::new(&ctx, Launch::default());
+        let mut app = App::new(&ctx, Launch { headless: true, ..Launch::default() });
         app.ui_state.convert = Some(tools::ConvertDialog::new(vec![PathBuf::from("/tmp/a.zip")], PathBuf::from("/tmp")));
         app.ui_state.confirm = Some(tools::Confirm::recycle(vec![PathBuf::from("/tmp/does-not-matter")]));
         for _ in 0..3 {
@@ -466,7 +466,7 @@ mod tests {
         let mut failures = Vec::new();
         for (name, setup, is_open) in cases {
             let ctx = egui::Context::default();
-            let mut app = App::new(&ctx, Launch::default());
+            let mut app = App::new(&ctx, Launch { headless: true, ..Launch::default() });
             setup(&mut app);
             for _ in 0..3 {
                 frame(&ctx, &mut app, false);

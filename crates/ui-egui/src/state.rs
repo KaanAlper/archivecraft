@@ -22,6 +22,8 @@ pub struct Launch {
     pub self_test: Option<PathBuf>,
     pub open: Vec<PathBuf>,
     pub action: Option<LaunchAction>,
+    /// No saved settings and no first-run offers: settings live in memory only. For tests.
+    pub headless: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -161,7 +163,7 @@ fn disk_target(r: Row) -> Option<PathBuf> {
 
 impl App {
     pub fn new(ctx: &egui::Context, launch: Launch) -> App {
-        let scripted = launch.screenshot.is_some() || launch.self_test.is_some();
+        let scripted = launch.screenshot.is_some() || launch.self_test.is_some() || launch.headless;
         let location = if scripted { Location::Memory } else { Location::Auto };
         let (prefs, _report) = SettingsStore::<Prefs>::open(location);
         let wake_ctx = ctx.clone();
