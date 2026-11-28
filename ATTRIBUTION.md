@@ -2,10 +2,10 @@
 
 ## Bundled assets
 
-ArchiveCraft bundles **no image, icon, sound or font files of its own**.
-
 | Asset | Origin | Licence |
 |---|---|---|
+| App icon `assets/archivecraft.png` | A plain box drawn for ArchiveCraft, added in commit 0d0e0ef | MIT OR Apache-2.0 (this project) |
+| App icon `assets/archivecraft.ico` | Made from `archivecraft.png` with Pillow (sizes 16 to 256 px); embedded in the Windows .exe and used by the installer | MIT OR Apache-2.0 (this project) |
 | Toolbar, list and dialog icons | Drawn in code with egui shapes (`crates/ui-egui/src/icons.rs`), designed for ArchiveCraft | MIT OR Apache-2.0 (this project) |
 | Drag preview picture (Windows/macOS) | Generated in code (`crates/ui-egui/src/dragout.rs`) | MIT OR Apache-2.0 (this project) |
 | Interface fonts | egui's default fonts and the craft-ui font stack, from their crates at build time | Their own licences (OFL / Apache / MIT, see those crates) |

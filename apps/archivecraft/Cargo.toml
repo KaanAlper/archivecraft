@@ -9,3 +9,7 @@ default-run = "archivecraft"
 
 [dependencies]
 archivecraft-ui-egui = { workspace = true }
+
+[build-dependencies]
+# Embeds the icon and version details into the Windows .exe (MIT).
+winresource = "0.1"

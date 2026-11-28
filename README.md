@@ -39,10 +39,24 @@ To uninstall:
 curl -fsSL https://raw.githubusercontent.com/KaanAlper/archivecraft/main/scripts/install.sh | sh -s -- --uninstall
 ```
 
+## Install on Windows
+
+From the [latest release](https://github.com/KaanAlper/archivecraft/releases/latest):
+
+- `archivecraft-<version>-windows-x64.msi`: the installer. It needs no administrator rights,
+  installs into `%LOCALAPPDATA%\Programs\ArtCraft\ArchiveCraft`, adds a Start menu entry and
+  "Open with ArchiveCraft" for archives, and replaces an older version when you update. Remove it
+  under Settings ▸ Apps.
+- `archivecraft-<version>-windows-x64-portable.zip`: the same programs to unzip and run anywhere.
+
+The files are not code-signed yet, so Windows SmartScreen may warn the first time; choose
+"More info" ▸ "Run anyway". Check a download against `SHA256SUMS.txt` with
+`Get-FileHash <file> -Algorithm SHA256`.
+
 ## Build
 
 ```sh
-cargo run                      # the window (RAR unpacking enabled by default)
+cargo run                      # the window
 cargo run --no-default-features # without RAR support
 cargo run -p archivecraft-cli -- --help
 cargo test --workspace

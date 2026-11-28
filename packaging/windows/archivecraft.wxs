@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ArchiveCraft's Windows installer (WiX v5). Built in CI by .github/workflows/ci.yml:
+
+    wix build packaging/windows/archivecraft.wxs -arch x64 -d Version=0.2.0 -d BinDir=target\release
+      -d IconPath=assets\archivecraft.ico -d DocsDir=. -o archivecraft-0.2.0-windows-x64.msi
+
+  Per-user: no administrator rights; it goes to %LOCALAPPDATA%\Programs\ArtCraft\ArchiveCraft.
+  The UpgradeCode never changes, so each new version replaces the one installed.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="ArchiveCraft" Manufacturer="ArchiveCraft contributors" Version="$(var.Version)"
+           UpgradeCode="7B5FD39E-CF26-4C6C-BDDB-87D77613A8D3" Scope="perUser" Compressed="yes" Language="1033">
+    <SummaryInformation Description="ArchiveCraft archive manager" Manufacturer="ArchiveCraft contributors" />
+    <!-- Same-version upgrades let a rebuilt X.Y.Z replace an earlier build of it. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of ArchiveCraft is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="ArchiveCraft.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="ArchiveCraft.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/KaanAlper/archivecraft" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/KaanAlper/archivecraft/issues" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="CraftSuiteFolder" Name="ArtCraft">
+        <Directory Id="INSTALLFOLDER" Name="ArchiveCraft" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="ArchiveCraft" Level="1">
+      <ComponentGroupRef Id="ArchiveCraftFiles" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="ArchiveCraftFiles" Directory="INSTALLFOLDER">
+      <Component Id="App">
+        <File Id="AppExe" Source="$(var.BinDir)\archivecraft.exe" KeyPath="yes">
+          <!-- Not advertised, so it points at the exe and shows the icon built into it. -->
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="ArchiveCraft"
+                    Description="Open, create and unpack archives" WorkingDirectory="INSTALLFOLDER" Advertise="no" />
+        </File>
+
+        <!-- "Open with ArchiveCraft" for archives, without taking over as the default program. -->
+        <RegistryValue Root="HKMU" Key="Software\Classes\ArchiveCraft.Archive" Value="Archive" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\ArchiveCraft.Archive\DefaultIcon" Value="&quot;[#AppExe]&quot;,0" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\ArchiveCraft.Archive\shell\open\command" Value="&quot;[#AppExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Applications\archivecraft.exe" Name="FriendlyAppName" Value="ArchiveCraft" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Applications\archivecraft.exe\shell\open\command" Value="&quot;[#AppExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.zip\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.jar\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.7z\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.rar\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.tar\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.gz\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.tgz\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.xz\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.txz\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.zst\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.tzst\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.iso\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.001\OpenWithProgids" Name="ArchiveCraft.Archive" Value="" Type="string" />
+
+        <RegistryValue Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\archivecraft.exe" Value="[#AppExe]" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\ArchiveCraft" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" />
+      </Component>
+
+      <Component Id="Cli">
+        <File Id="CliExe" Source="$(var.BinDir)\archivecraft-cli.exe" KeyPath="yes" />
+      </Component>
+
+      <Component Id="Docs">
+        <File Id="Readme" Source="$(var.DocsDir)\README.md" KeyPath="yes" />
+        <File Id="LicenseMit" Source="$(var.DocsDir)\LICENSE-MIT" />
+        <File Id="LicenseApache" Source="$(var.DocsDir)\LICENSE-APACHE" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>
