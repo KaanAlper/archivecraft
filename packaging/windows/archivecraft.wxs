@@ -17,10 +17,9 @@
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of ArchiveCraft is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <!-- Per-user install (Windows Installer 5): with ALLUSERS=2 (set by perUserOrMachine) and
-         MSIINSTALLPERUSER=1, Program Files resolves to %LOCALAPPDATA%\Programs and no elevation
+    <!-- Per-user install (Windows Installer 5): Scope="perUserOrMachine" sets ALLUSERS=2 and
+         MSIINSTALLPERUSER=1, so Program Files resolves to %LOCALAPPDATA%\Programs and no elevation
          is asked for. Scope="perUser" alone keeps C:\Program Files, which needs administrator rights. -->
-    <Property Id="MSIINSTALLPERUSER" Value="1" />
 
     <Icon Id="ArchiveCraft.ico" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="ArchiveCraft.ico" />
