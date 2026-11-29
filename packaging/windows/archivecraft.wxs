@@ -5,16 +5,22 @@
     wix build packaging/windows/archivecraft.wxs -arch x64 -d Version=0.2.0 -d BinDir=target\release
       -d IconPath=assets\archivecraft.ico -d DocsDir=. -o archivecraft-0.2.0-windows-x64.msi
 
-  Per-user: no administrator rights; it goes to %LOCALAPPDATA%\Programs\ArtCraft\ArchiveCraft.
+  Per-user: no administrator rights; it goes to %LOCALAPPDATA%\Programs\ArtCraft\ArchiveCraft
+  (see MSIINSTALLPERUSER below).
   The UpgradeCode never changes, so each new version replaces the one installed.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="ArchiveCraft" Manufacturer="ArchiveCraft contributors" Version="$(var.Version)"
-           UpgradeCode="7B5FD39E-CF26-4C6C-BDDB-87D77613A8D3" Scope="perUser" Compressed="yes" Language="1033">
+           UpgradeCode="7B5FD39E-CF26-4C6C-BDDB-87D77613A8D3" Scope="perUserOrMachine" Compressed="yes" Language="1033">
     <SummaryInformation Description="ArchiveCraft archive manager" Manufacturer="ArchiveCraft contributors" />
     <!-- Same-version upgrades let a rebuilt X.Y.Z replace an earlier build of it. -->
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of ArchiveCraft is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- Per-user install (Windows Installer 5): with ALLUSERS=2 (set by perUserOrMachine) and
+         MSIINSTALLPERUSER=1, Program Files resolves to %LOCALAPPDATA%\Programs and no elevation
+         is asked for. Scope="perUser" alone keeps C:\Program Files, which needs administrator rights. -->
+    <Property Id="MSIINSTALLPERUSER" Value="1" />
 
     <Icon Id="ArchiveCraft.ico" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="ArchiveCraft.ico" />

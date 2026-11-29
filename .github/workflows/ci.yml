@@ -217,7 +217,11 @@ jobs:
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; throw "install failed: $($p.ExitCode)" }
           $dir = Join-Path $env:LOCALAPPDATA "Programs\ArtCraft\ArchiveCraft"
           foreach ($f in "archivecraft.exe", "archivecraft-cli.exe", "LICENSE-MIT") {
-            if (-not (Test-Path (Join-Path $dir $f))) { Get-ChildItem -Recurse $env:LOCALAPPDATA\Programs | Select-Object -First 40; throw "$f was not installed in $dir" }
+            if (-not (Test-Path (Join-Path $dir $f))) {
+              $found = Get-ChildItem -Recurse -ErrorAction SilentlyContinue -Filter archivecraft.exe $env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)} | Select-Object -ExpandProperty FullName
+              Select-String -Path install.log -Pattern 'INSTALLFOLDER|ALLUSERS|MSIINSTALLPERUSER' | Select-Object -Last 12 | ForEach-Object { $_.Line }
+              throw "$f was not installed in $dir (archivecraft.exe found at: $found)"
+            }
           }
           $out = & (Join-Path $dir "archivecraft-cli.exe") --version
           Write-Host "installed: $out"
