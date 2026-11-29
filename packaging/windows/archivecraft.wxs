@@ -32,6 +32,7 @@
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="SendToFolder" />
 
     <Feature Id="Main" Title="ArchiveCraft" Level="1">
       <ComponentGroupRef Id="ArchiveCraftFiles" />
@@ -69,6 +70,49 @@
 
         <RegistryValue Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\archivecraft.exe" Value="[#AppExe]" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\ArchiveCraft" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" />
+      </Component>
+
+      <!-- Explorer's right-click menu: an "ArchiveCraft" submenu on files and folders, with the
+           unpack actions shown only on archives. On Windows 11 these classic entries sit under
+           "Show more options". Explorer starts one copy per selected item for these, so packing
+           several items together goes through "Send to" (below), which passes them all at once. -->
+      <Component Id="ShellMenu">
+        <RegistryValue Root="HKMU" Key="Software\ArchiveCraft" Name="ShellMenu" Value="1" Type="integer" KeyPath="yes" />
+
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft" Name="MUIVerb" Value="ArchiveCraft" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft" Name="Icon" Value="&quot;[#AppExe]&quot;,0" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft" Name="SubCommands" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\a_add" Name="MUIVerb" Value="Pack into an archive…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\a_add\command" Value="&quot;[#AppExe]&quot; --add &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\b_zip" Name="MUIVerb" Value="Pack into a ZIP right away" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\b_zip\command" Value="&quot;[#AppExe]&quot; --add-zip &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\c_extract" Name="MUIVerb" Value="Extract files…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\c_extract" Name="AppliesTo" Value="System.FileExtension:=.zip OR System.FileExtension:=.jar OR System.FileExtension:=.7z OR System.FileExtension:=.rar OR System.FileExtension:=.tar OR System.FileExtension:=.gz OR System.FileExtension:=.tgz OR System.FileExtension:=.xz OR System.FileExtension:=.txz OR System.FileExtension:=.zst OR System.FileExtension:=.tzst OR System.FileExtension:=.iso OR System.FileExtension:=.001" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\c_extract\command" Value="&quot;[#AppExe]&quot; --extract &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\d_here" Name="MUIVerb" Value="Extract here" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\d_here" Name="AppliesTo" Value="System.FileExtension:=.zip OR System.FileExtension:=.jar OR System.FileExtension:=.7z OR System.FileExtension:=.rar OR System.FileExtension:=.tar OR System.FileExtension:=.gz OR System.FileExtension:=.tgz OR System.FileExtension:=.xz OR System.FileExtension:=.txz OR System.FileExtension:=.zst OR System.FileExtension:=.tzst OR System.FileExtension:=.iso OR System.FileExtension:=.001" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\d_here\command" Value="&quot;[#AppExe]&quot; --extract-here &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\e_folder" Name="MUIVerb" Value="Extract into its own folder" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\e_folder" Name="AppliesTo" Value="System.FileExtension:=.zip OR System.FileExtension:=.jar OR System.FileExtension:=.7z OR System.FileExtension:=.rar OR System.FileExtension:=.tar OR System.FileExtension:=.gz OR System.FileExtension:=.tgz OR System.FileExtension:=.xz OR System.FileExtension:=.txz OR System.FileExtension:=.zst OR System.FileExtension:=.tzst OR System.FileExtension:=.iso OR System.FileExtension:=.001" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\e_folder\command" Value="&quot;[#AppExe]&quot; --extract-folder &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\f_test" Name="MUIVerb" Value="Test the archive" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\f_test" Name="AppliesTo" Value="System.FileExtension:=.zip OR System.FileExtension:=.jar OR System.FileExtension:=.7z OR System.FileExtension:=.rar OR System.FileExtension:=.tar OR System.FileExtension:=.gz OR System.FileExtension:=.tgz OR System.FileExtension:=.xz OR System.FileExtension:=.txz OR System.FileExtension:=.zst OR System.FileExtension:=.tzst OR System.FileExtension:=.iso OR System.FileExtension:=.001" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\*\shell\ArchiveCraft\shell\f_test\command" Value="&quot;[#AppExe]&quot; --test &quot;%1&quot;" Type="string" />
+
+        <RegistryValue Root="HKMU" Key="Software\Classes\Directory\shell\ArchiveCraft" Name="MUIVerb" Value="ArchiveCraft" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Directory\shell\ArchiveCraft" Name="Icon" Value="&quot;[#AppExe]&quot;,0" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Directory\shell\ArchiveCraft" Name="SubCommands" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Directory\shell\ArchiveCraft\shell\a_add" Name="MUIVerb" Value="Pack into an archive…" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Directory\shell\ArchiveCraft\shell\a_add\command" Value="&quot;[#AppExe]&quot; --add &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Directory\shell\ArchiveCraft\shell\b_zip" Name="MUIVerb" Value="Pack into a ZIP right away" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Directory\shell\ArchiveCraft\shell\b_zip\command" Value="&quot;[#AppExe]&quot; --add-zip &quot;%1&quot;" Type="string" />
+      </Component>
+
+      <!-- "Send to ▸ ArchiveCraft": packs every selected item into one archive. -->
+      <Component Id="SendTo">
+        <RegistryValue Root="HKMU" Key="Software\ArchiveCraft" Name="SendTo" Value="1" Type="integer" KeyPath="yes" />
+        <Shortcut Id="SendToShortcut" Directory="SendToFolder" Name="ArchiveCraft (pack into an archive)" Target="[#AppExe]"
+                  Arguments="--add" Description="Pack the selected items into one archive" WorkingDirectory="INSTALLFOLDER" />
       </Component>
 
       <Component Id="Cli">

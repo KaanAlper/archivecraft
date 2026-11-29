@@ -228,9 +228,20 @@ jobs:
           if ($out -notmatch [regex]::Escape($ver)) { throw "unexpected version: $out" }
           $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\ArchiveCraft.lnk"
           if (-not (Test-Path $lnk)) { throw "no Start menu shortcut at $lnk" }
+          $menu = 'HKCU:\Software\Classes\*\shell\ArchiveCraft'
+          foreach ($k in "$menu\shell\a_add\command", "$menu\shell\d_here\command", 'HKCU:\Software\Classes\Directory\shell\ArchiveCraft\shell\a_add\command') {
+            if (-not (Test-Path -LiteralPath $k)) { throw "right-click entry missing: $k" }
+          }
+          $cmd = (Get-Item -LiteralPath "$menu\shell\a_add\command").GetValue('')
+          Write-Host "right-click Pack command: $cmd"
+          if ($cmd -notmatch 'archivecraft\.exe" --add "%1"') { throw "unexpected right-click command: $cmd" }
+          $send = Join-Path $env:APPDATA "Microsoft\Windows\SendTo\ArchiveCraft (pack into an archive).lnk"
+          if (-not (Test-Path $send)) { throw "no Send to entry at $send" }
           $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn /l*v uninstall.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content uninstall.log -Tail 60; throw "uninstall failed: $($p.ExitCode)" }
           if (Test-Path (Join-Path $dir "archivecraft.exe")) { throw "uninstall left archivecraft.exe behind" }
+          if (Test-Path -LiteralPath $menu) { throw "uninstall left the right-click menu behind" }
+          if (Test-Path $send) { throw "uninstall left the Send to entry behind" }
           Write-Host "MSI install, run and uninstall: OK"
 
       - uses: actions/upload-artifact@v4
