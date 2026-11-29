@@ -70,10 +70,15 @@
         <File Id="CliExe" Source="$(var.BinDir)\archivecraft-cli.exe" KeyPath="yes" />
       </Component>
 
-      <Component Id="Docs">
+      <!-- One unversioned file per component, so WiX can generate each component's GUID. -->
+      <Component Id="Readme">
         <File Id="Readme" Source="$(var.DocsDir)\README.md" KeyPath="yes" />
-        <File Id="LicenseMit" Source="$(var.DocsDir)\LICENSE-MIT" />
-        <File Id="LicenseApache" Source="$(var.DocsDir)\LICENSE-APACHE" />
+      </Component>
+      <Component Id="LicenseMit">
+        <File Id="LicenseMit" Source="$(var.DocsDir)\LICENSE-MIT" KeyPath="yes" />
+      </Component>
+      <Component Id="LicenseApache">
+        <File Id="LicenseApache" Source="$(var.DocsDir)\LICENSE-APACHE" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>
