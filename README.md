@@ -49,9 +49,23 @@ From the [latest release](https://github.com/KaanAlper/archivecraft/releases/lat
   under Settings ▸ Apps.
 - `archivecraft-<version>-windows-x64-portable.zip`: the same programs to unzip and run anywhere.
 
+The installer adds an **ArchiveCraft** submenu to Explorer's right-click menu: pack into an
+archive or a ZIP right away on files and folders, and extract, extract here, extract into its own
+folder or test on archives. On Windows 11 it is under **Show more options**. To pack several
+selected items into one archive, use **Send to ▸ ArchiveCraft (pack into an archive)**.
+
 The files are not code-signed yet, so Windows SmartScreen may warn the first time; choose
 "More info" ▸ "Run anyway". Check a download against `SHA256SUMS.txt` with
 `Get-FileHash <file> -Algorithm SHA256`.
+
+## Updates
+
+**Help ▸ Check for updates…** looks for a newer release. When there is one it offers to download
+it in the background (with a progress bar), checks it against the release's `SHA256SUMS.txt`,
+installs it and starts ArchiveCraft again. This works for the Windows installer and portable zip,
+the AppImage and the tar.gz install from `scripts/install.sh`; a `.deb` installed system-wide is
+updated by the package manager, so ArchiveCraft opens the release page instead. From a terminal:
+`archivecraft-cli update` (or `update --check`).
 
 ## Build
 

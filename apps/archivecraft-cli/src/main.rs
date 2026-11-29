@@ -15,7 +15,7 @@ use std::sync::Arc;
 #[command(
     name = "archivecraft-cli",
     version,
-    about = "Create, list, test, unpack and repair archives (ZIP, 7z, tar, tar.gz, tar.xz, tar.zst; RAR read-only when built with it)."
+    about = "Create, list, test, unpack and repair archives (ZIP, 7z, tar, tar.gz, tar.xz, tar.zst; RAR read-only)."
 )]
 struct Cli {
     /// Never ask questions; use the defaults (skip existing files, fail on missing passwords).
@@ -231,6 +231,12 @@ enum Cmd {
         clear: bool,
         #[arg(short, long)]
         password: Option<String>,
+    },
+    /// Check for a newer ArchiveCraft and install it (both programs are replaced).
+    Update {
+        /// Only say whether a newer version exists.
+        #[arg(long)]
+        check: bool,
     },
     /// Copy an archive into another format.
     Convert {
@@ -551,6 +557,51 @@ fn run(cli: Cli) -> Result<usize, Error> {
                 println!("{}", formats::list(&archive, password.as_deref())?.comment.unwrap_or_default());
             }
             Ok(report(&c))
+        }
+        Cmd::Update { check } => {
+            use archivecraft_engine::update::{self, Check};
+            let latest = match update::check(&update::current_version())? {
+                Check::UpToDate { current } => {
+                    println!("ArchiveCraft {current} is the newest version.");
+                    return Ok(0);
+                }
+                Check::Newer { current, latest } => {
+                    println!("ArchiveCraft {} is available (you have {current}): {}", latest.version, latest.url);
+                    latest
+                }
+            };
+            if check {
+                return Ok(0);
+            }
+            let kind = update::install_kind();
+            let Some(asset) = update::asset_for(&kind, &latest).filter(|_| kind.can_self_update()) else {
+                println!("This copy is managed by your system's package manager; get the new version from the page above.");
+                return Ok(1);
+            };
+            let progress = Arc::new(update::Progress::default());
+            let shown = progress.clone();
+            let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let finished = done.clone();
+            let ticker = std::thread::spawn(move || {
+                use std::sync::atomic::Ordering;
+                while !finished.load(Ordering::Relaxed) {
+                    let (d, t) = (shown.done.load(Ordering::Relaxed), shown.total.load(Ordering::Relaxed));
+                    if t > 0 && io::stderr().is_terminal() {
+                        eprint!("\rDownloading… {}%  ", d * 100 / t);
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+            });
+            let file = update::download(&latest, asset, &update::download_dir(), &progress);
+            done.store(true, std::sync::atomic::Ordering::Relaxed);
+            let _ = ticker.join();
+            let file = file?;
+            eprintln!("\rDownloaded and checked {}.", asset.name);
+            match update::install(&kind, &file)? {
+                update::AfterInstall::Relaunch(_) => println!("ArchiveCraft {} is installed.", latest.version),
+                update::AfterInstall::Quit => println!("The ArchiveCraft {} installer has started.", latest.version),
+            }
+            Ok(0)
         }
         Cmd::Convert { source, target, pack, source_password } => {
             let o = pack_opts(&pack, &target)?;

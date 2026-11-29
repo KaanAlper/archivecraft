@@ -108,6 +108,8 @@ fn native_options(launch: &Launch) -> eframe::NativeOptions {
 
 /// Open the window and run until it closes.
 pub fn run(launch: Launch) -> eframe::Result {
+    // The programs an earlier self-update renamed aside can go now.
+    archivecraft_engine::update::clean_leftovers();
     let options = native_options(&launch);
     eframe::run_native(
         "ArchiveCraft",

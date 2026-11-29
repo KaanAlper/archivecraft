@@ -88,6 +88,7 @@ impl App {
             sc(Row::new(&[&s], "diags.show", tl!("View log…")), "Ctrl+L"),
             Row::new(&[&s], "diags.clear", tl!("Clear log")),
             Row::new(&[&h], "help.keys", tl!("Keyboard keys")),
+            Row::new(&[&h], "help.updates", tl!("Check for updates…")),
             Row::new(&[&h], "help.about", tl!("About ArchiveCraft")),
         ]);
         rows
@@ -241,6 +242,7 @@ impl App {
                 self.note(tl!("Log cleared."));
             }
             "help.keys" => self.ui_state.message = Some(dialogs::progress::MessageBox::info(dialogs::tools::keys_help())),
+            "help.updates" => self.ui_state.update = Some(dialogs::update::UpdateDialog::start(&self.ctx)),
             "help.about" => self.ui_state.message = Some(dialogs::progress::MessageBox::info(dialogs::tools::about_text())),
             other => {
                 if let Some(i) = other.strip_prefix("archive.recent.").and_then(|s| s.parse::<usize>().ok()) {

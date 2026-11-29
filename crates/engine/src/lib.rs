@@ -9,6 +9,7 @@ pub mod find;
 pub mod integration;
 pub mod ops;
 pub mod repair;
+pub mod update;
 
 pub use archivecraft_formats as formats;
 pub use archivecraft_model as model;

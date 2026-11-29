@@ -9,6 +9,7 @@ pub mod naming;
 pub mod prefs;
 pub mod progress;
 pub mod tools;
+pub mod update;
 pub mod viewer;
 pub mod wizard;
 
@@ -43,6 +44,7 @@ pub struct Open {
     pub session_pw: Option<progress::PasswordPrompt>,
     pub message: Option<progress::MessageBox>,
     pub diags: Option<progress::DiagWindow>,
+    pub update: Option<update::UpdateDialog>,
     pub last_diags: Option<progress::DiagWindow>,
 }
 
@@ -64,6 +66,7 @@ impl Open {
             || self.repair.is_some()
             || self.convert.is_some()
             || self.recovery.is_some()
+            || self.update.is_some()
             || self.info.as_ref().is_some_and(|i| i.tab == 1)
     }
 
@@ -118,6 +121,7 @@ pub fn show_all(app: &mut App, ctx: &egui::Context) {
     progress::show_job(app, ctx);
     run!(app, ctx, diags);
     run!(app, ctx, message);
+    run!(app, ctx, update);
 }
 
 const STANDALONE: &str = "ac-standalone";
@@ -478,5 +482,20 @@ mod tests {
             }
         }
         assert!(failures.is_empty(), "Escape did not close: {failures:?}");
+    }
+
+    #[test]
+    fn help_check_for_updates_opens_its_window() {
+        let ctx = egui::Context::default();
+        let mut app = App::new(&ctx, Launch { headless: true, ..Launch::default() });
+        app.run_command("help.updates");
+        assert!(app.ui_state.update.is_some());
+        frame(&ctx, &mut app, false);
+        // Escape closes it like any other dialog, also while it is still looking.
+        for _ in 0..2 {
+            frame(&ctx, &mut app, false);
+        }
+        frame(&ctx, &mut app, true);
+        assert!(app.ui_state.update.is_none());
     }
 }
