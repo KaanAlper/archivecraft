@@ -188,12 +188,17 @@ pub fn show_dialog(
     }
 
     let vp_id = egui::ViewportId::from_hash_of(("ac-vp", id));
-    let builder = egui::ViewportBuilder::default()
+    let mut builder = egui::ViewportBuilder::default()
         .with_title(title.clone())
         .with_app_id("archivecraft")
         .with_inner_size(default_size)
-        .with_min_inner_size([default_size[0].min(320.0), default_size[1].min(140.0)])
         .with_resizable(resizable);
+    if resizable {
+        builder = builder.with_min_inner_size([default_size[0].min(320.0), default_size[1].min(140.0)]);
+    } else {
+        // Fixed-size dialogs float automatically on tiling compositors (Hyprland, Sway, etc.).
+        builder = builder.with_min_inner_size(default_size).with_max_inner_size(default_size);
+    }
 
     let mut open = open;
     let mut close_clicked = false;
@@ -574,6 +579,7 @@ mod tests {
 
         let ctx = egui::Context::default();
         let mut app = App::new(&ctx, Launch { headless: true, ..Launch::default() });
+        app.prefs.update(|p| p.viewer.kind = crate::settings::ViewerKind::Internal);
         app.open_archive(zip);
         app.view_entry("hello.txt".into());
 

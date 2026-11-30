@@ -51,7 +51,7 @@ impl UpdateDialog {
         self.advance(app, ctx);
         let mut flow = Flow::Keep;
         let mut next = None;
-        let closed = super::show_dialog(ctx, "ac-update", tl!("Updates"), [450.0, 200.0], true, None, |ui| {
+        let closed = super::show_dialog(ctx, "ac-update", tl!("Updates"), [450.0, 200.0], false, None, |ui| {
             ui.set_width(ui.available_width().max(400.0));
             ui.heading(tl!("Updates"));
             ui.add_space(6.0);

@@ -29,7 +29,7 @@ impl Confirm {
 
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
-        let closed = super::show_dialog(ctx, "ac-confirm", tl!("Confirm"), [450.0, 150.0], true, None, |ui| {
+        let closed = super::show_dialog(ctx, "ac-confirm", tl!("Confirm"), [450.0, 150.0], false, None, |ui| {
             ui.set_max_width(ui.available_width().max(380.0));
             let text = match &self.what {
                 ConfirmWhat::Recycle(p) if p.len() == 1 => tf!("Move \"{n}\" to the recycle bin?", n = p[0].display()),
@@ -76,7 +76,8 @@ impl PatternPrompt {
 
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
-        egui::Modal::new(egui::Id::unique("ac-pattern")).show(ctx, |ui| {
+        let title = if self.select { tl!("Select") } else { tl!("Unselect") };
+        let closed = super::show_dialog(ctx, "ac-pattern", title, [340.0, 125.0], false, None, |ui| {
             ui.label(if self.select { tl!("Select names like:") } else { tl!("Unselect names like:") });
             let r = ui.text_edit_singleline(&mut self.text);
             r.request_focus();
@@ -97,7 +98,7 @@ impl PatternPrompt {
                 flow = Flow::Close;
             }
         });
-        flow
+        if closed { Flow::Close } else { flow }
     }
 }
 
@@ -116,7 +117,7 @@ impl RepairDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        super::show_dialog(ctx, "ac-repair", tl!("Repair an archive"), [490.0, 220.0], true, Some(&mut open), |ui| {
+        super::show_dialog(ctx, "ac-repair", tl!("Repair an archive"), [490.0, 220.0], false, Some(&mut open), |ui| {
             ui.label(egui::RichText::new(self.archive.display().to_string()).strong());
             ui.label(if archivecraft_engine::par2::find_for(&self.archive).is_some() {
                 tl!("Recovery data was found: damaged parts can be rebuilt exactly.")
@@ -174,7 +175,7 @@ impl ConvertDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        super::show_dialog(ctx, "ac-convert", tl!("Convert archives"), [510.0, 260.0], true, Some(&mut open), |ui| {
+        super::show_dialog(ctx, "ac-convert", tl!("Convert archives"), [510.0, 260.0], false, Some(&mut open), |ui| {
             if self.sources.is_empty() {
                 ui.label(tl!("Choose archives in the list first, or open one."));
             }
@@ -231,8 +232,8 @@ pub struct RecoveryDialog {
 impl RecoveryDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
-        egui::Modal::new(egui::Id::unique("ac-recovery")).show(ctx, |ui| {
-            ui.set_width(400.0);
+        let closed = super::show_dialog(ctx, "ac-recovery", tl!("Add recovery data"), [430.0, 175.0], false, None, |ui| {
+            ui.set_width(ui.available_width().max(390.0));
             ui.heading(tl!("Add recovery data"));
             ui.label(tf!(
                 "PAR2 files are written next to {n}. With them, Repair can rebuild damaged parts.",
@@ -250,7 +251,7 @@ impl RecoveryDialog {
                 flow = Flow::Close;
             }
         });
-        flow
+        if closed { Flow::Close } else { flow }
     }
 }
 
@@ -271,7 +272,7 @@ impl BenchWindow {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut open = true;
         let mut esc = false;
-        super::show_dialog(ctx, "ac-bench", tl!("Speed test"), [500.0, 260.0], true, Some(&mut open), |ui| {
+        super::show_dialog(ctx, "ac-bench", tl!("Speed test"), [500.0, 260.0], false, Some(&mut open), |ui| {
             ui.horizontal_wrapped(|ui| {
                 for f in Format::WRITABLE {
                     ui.radio_value(&mut self.format, f, tl!(f.label()));
@@ -328,7 +329,7 @@ impl BookmarksWindow {
         let mut changed = false;
         let mut go = None;
         let mut esc = false;
-        super::show_dialog(ctx, "ac-bookmarks", tl!("Bookmarks"), [500.0, 300.0], true, Some(&mut open), |ui| {
+        super::show_dialog(ctx, "ac-bookmarks", tl!("Bookmarks"), [500.0, 300.0], false, Some(&mut open), |ui| {
             if list.is_empty() {
                 ui.label(tl!("No bookmarks yet. Use Bookmarks > Bookmark this place."));
             }

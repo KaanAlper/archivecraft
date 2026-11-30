@@ -37,7 +37,7 @@ impl NamePrompt {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let title = if self.current.is_some() { tl!("Rename") } else { tl!("New folder") };
-        let closed = super::show_dialog(ctx, "ac-name", title, [390.0, 140.0], true, None, |ui| {
+        let closed = super::show_dialog(ctx, "ac-name", title, [390.0, 140.0], false, None, |ui| {
             ui.set_width(ui.available_width().max(350.0));
             ui.label(if self.current.is_some() { tl!("New name:") } else { tl!("Name of the new folder:") });
             let r = ui.add(egui::TextEdit::singleline(&mut self.text).desired_width(f32::INFINITY));
@@ -73,8 +73,8 @@ pub struct IntegrationOffer;
 impl IntegrationOffer {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
-        egui::Modal::new(egui::Id::unique("ac-offer")).show(ctx, |ui| {
-            ui.set_width(420.0);
+        let closed = super::show_dialog(ctx, "ac-offer", tl!("Right-click menu"), [450.0, 185.0], false, None, |ui| {
+            ui.set_width(ui.available_width().max(410.0));
             ui.horizontal(|ui| {
                 crate::icons::show(ui, crate::icons::Icon::Archive, 40.0);
                 ui.vertical(|ui| {
@@ -95,6 +95,10 @@ impl IntegrationOffer {
                 }
             });
         });
+        if closed {
+            app.prefs.update(|p| p.integration.offered = true);
+            return Flow::Close;
+        }
         flow
     }
 }

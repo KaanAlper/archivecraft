@@ -655,6 +655,18 @@ impl App {
         });
     }
 
+    pub fn start_find_in_archive(&mut self, archive: PathBuf, folder: String, q: find::FindQuery) {
+        if self.busy() {
+            return;
+        }
+        let pw = self.password_for(&archive);
+        self.spawn(JobKind::Find, tl!("Searching"), move |ctl| {
+            let mut hits = Vec::new();
+            let r = find::find_in_archive(&archive, &folder, pw.as_deref(), &q, ctl, &mut |h| hits.push(h));
+            Outcome::Found(r, hits)
+        });
+    }
+
     pub fn start_bench(&mut self, format: archivecraft_engine::Format, level: u32, size_mb: usize) {
         if self.busy() {
             return;
@@ -1066,7 +1078,10 @@ impl App {
 
     pub fn act_find(&mut self) {
         let saved = self.prefs.get().saved.find.clone();
-        self.ui_state.find = Some(dialogs::find::FindDialog::from_saved(self.disk_dir(), &saved));
+        self.ui_state.find = Some(match &self.place {
+            Place::Archive(v) => dialogs::find::FindDialog::for_archive(v.path.clone(), v.folder.clone(), &saved),
+            Place::Disk(dir) => dialogs::find::FindDialog::from_saved(dir.clone(), &saved),
+        });
     }
 
     pub fn act_repair(&mut self) {

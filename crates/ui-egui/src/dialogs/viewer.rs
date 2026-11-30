@@ -226,7 +226,17 @@ pub fn open_outside(path: &Path, program: &str) -> std::io::Result<()> {
     #[cfg(target_os = "macos")]
     Command::new("open").arg(path).spawn()?;
     #[cfg(all(unix, not(target_os = "macos")))]
-    Command::new("xdg-open").arg(path).spawn()?;
+    {
+        // Prefer kioclient / gio over xdg-open so Terminal=true apps (like micro/vim) open
+        // inside a terminal window instead of failing silently without a TTY.
+        if Command::new("kioclient").arg("exec").arg(path).spawn().is_ok() {
+            return Ok(());
+        }
+        if Command::new("gio").arg("open").arg(path).spawn().is_ok() {
+            return Ok(());
+        }
+        Command::new("xdg-open").arg(path).spawn()?;
+    }
     Ok(())
 }
 

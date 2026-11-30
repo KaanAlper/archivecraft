@@ -26,9 +26,35 @@ pub enum Icon {
     Note,
     Folder,
     File,
+    FilePdf,
+    FileImage,
+    FileText,
+    FileCode,
+    FileAudio,
+    FileVideo,
+    FileDoc,
+    FileExe,
     Archive,
     Up,
     Lock,
+}
+
+/// Pick a file-type icon from a file's name/extension.
+pub fn for_filename(name: &str) -> Icon {
+    let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    match ext.as_str() {
+        "pdf" => Icon::FilePdf,
+        "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "ico" | "svg" | "tif" | "tiff" | "avif" | "heic" => Icon::FileImage,
+        "txt" | "md" | "markdown" | "log" | "rtf" | "csv" | "ini" | "cfg" | "conf" | "env" => Icon::FileText,
+        "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" | "rs" | "py" | "js" | "ts" | "jsx" | "tsx" | "go" | "java" | "kt" | "cs" | "php" | "rb"
+        | "sh" | "bash" | "zsh" | "fish" | "ps1" | "bat" | "cmd" | "html" | "htm" | "css" | "scss" | "xml" | "json" | "yaml" | "yml" | "toml"
+        | "sql" | "lua" | "swift" | "dart" | "zig" | "cmake" | "makefile" => Icon::FileCode,
+        "mp3" | "wav" | "flac" | "ogg" | "m4a" | "aac" | "opus" | "wma" => Icon::FileAudio,
+        "mp4" | "mkv" | "avi" | "mov" | "webm" | "wmv" | "flv" | "m4v" => Icon::FileVideo,
+        "doc" | "docx" | "odt" | "xls" | "xlsx" | "ods" | "ppt" | "pptx" | "odp" => Icon::FileDoc,
+        "exe" | "msi" | "dll" | "so" | "dylib" | "appimage" | "deb" | "rpm" | "apk" | "bin" | "elf" => Icon::FileExe,
+        _ => Icon::File,
+    }
 }
 
 /// Map a unit square (0..1) point into `r`.
@@ -157,6 +183,74 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, ink: Color32) {
         Icon::File => {
             poly(p, r, &[(0.20, 0.08), (0.62, 0.08), (0.82, 0.28), (0.82, 0.92), (0.20, 0.92)], Color32::from_gray(245), Stroke::new(w * 0.8, SLATE));
             line(p, r, &[(0.62, 0.08), (0.62, 0.28), (0.82, 0.28)], Stroke::new(w * 0.8, SLATE));
+        }
+        Icon::FilePdf => {
+            poly(p, r, &[(0.20, 0.08), (0.62, 0.08), (0.82, 0.28), (0.82, 0.92), (0.20, 0.92)], Color32::from_gray(245), Stroke::new(w * 0.8, RED));
+            line(p, r, &[(0.62, 0.08), (0.62, 0.28), (0.82, 0.28)], Stroke::new(w * 0.8, RED));
+            p.rect_filled(sub(r, 0.14, 0.48, 0.86, 0.78), CornerRadius::same(2), RED);
+            line(p, r, &[(0.28, 0.63), (0.72, 0.63)], Stroke::new(w * 1.1, Color32::WHITE));
+        }
+        Icon::FileImage => {
+            let box_r = sub(r, 0.12, 0.16, 0.88, 0.84);
+            p.rect_filled(box_r, CornerRadius::same(2), Color32::from_rgb(0xE8, 0xF4, 0xF8));
+            p.rect_stroke(box_r, CornerRadius::same(2), Stroke::new(w * 0.85, TEAL), StrokeKind::Inside);
+            p.circle_filled(at(r, 0.34, 0.36), r.width() * 0.08, AMBER);
+            poly(p, r, &[(0.16, 0.80), (0.44, 0.48), (0.66, 0.80)], TEAL, Stroke::NONE);
+            poly(p, r, &[(0.48, 0.80), (0.68, 0.56), (0.84, 0.80)], GREEN, Stroke::NONE);
+        }
+        Icon::FileText => {
+            poly(p, r, &[(0.20, 0.08), (0.62, 0.08), (0.82, 0.28), (0.82, 0.92), (0.20, 0.92)], Color32::from_gray(245), Stroke::new(w * 0.8, SLATE));
+            line(p, r, &[(0.62, 0.08), (0.62, 0.28), (0.82, 0.28)], Stroke::new(w * 0.8, SLATE));
+            for (y, x1) in [(0.44, 0.70), (0.58, 0.70), (0.72, 0.56)] {
+                line(p, r, &[(0.30, y), (x1, y)], Stroke::new(w * 0.85, SLATE));
+            }
+        }
+        Icon::FileCode => {
+            poly(
+                p,
+                r,
+                &[(0.20, 0.08), (0.62, 0.08), (0.82, 0.28), (0.82, 0.92), (0.20, 0.92)],
+                Color32::from_rgb(0xEB, 0xF3, 0xFC),
+                Stroke::new(w * 0.8, SKY),
+            );
+            line(p, r, &[(0.62, 0.08), (0.62, 0.28), (0.82, 0.28)], Stroke::new(w * 0.8, SKY));
+            let cs = Stroke::new(w * 1.05, TEAL);
+            line(p, r, &[(0.42, 0.46), (0.30, 0.60), (0.42, 0.74)], cs);
+            line(p, r, &[(0.58, 0.46), (0.70, 0.60), (0.58, 0.74)], cs);
+        }
+        Icon::FileAudio => {
+            poly(
+                p,
+                r,
+                &[(0.20, 0.08), (0.62, 0.08), (0.82, 0.28), (0.82, 0.92), (0.20, 0.92)],
+                Color32::from_rgb(0xFC, 0xF3, 0xE6),
+                Stroke::new(w * 0.8, AMBER_DARK),
+            );
+            line(p, r, &[(0.62, 0.08), (0.62, 0.28), (0.82, 0.28)], Stroke::new(w * 0.8, AMBER_DARK));
+            p.circle_filled(at(r, 0.44, 0.72), r.width() * 0.09, AMBER_DARK);
+            line(p, r, &[(0.52, 0.72), (0.52, 0.40), (0.68, 0.46)], Stroke::new(w * 1.1, AMBER_DARK));
+        }
+        Icon::FileVideo => {
+            let box_r = sub(r, 0.12, 0.18, 0.88, 0.82);
+            p.rect_filled(box_r, CornerRadius::same(2), Color32::from_rgb(0xE8, 0xEE, 0xFA));
+            p.rect_stroke(box_r, CornerRadius::same(2), Stroke::new(w * 0.85, SKY), StrokeKind::Inside);
+            poly(p, r, &[(0.40, 0.34), (0.70, 0.50), (0.40, 0.66)], SKY, Stroke::NONE);
+        }
+        Icon::FileDoc => {
+            poly(p, r, &[(0.20, 0.08), (0.62, 0.08), (0.82, 0.28), (0.82, 0.92), (0.20, 0.92)], Color32::from_gray(245), Stroke::new(w * 0.8, SKY));
+            line(p, r, &[(0.62, 0.08), (0.62, 0.28), (0.82, 0.28)], Stroke::new(w * 0.8, SKY));
+            p.rect_filled(sub(r, 0.28, 0.38, 0.72, 0.50), CornerRadius::same(1), SKY);
+            for y in [0.60, 0.74] {
+                line(p, r, &[(0.28, y), (0.72, y)], Stroke::new(w * 0.85, SLATE));
+            }
+        }
+        Icon::FileExe => {
+            let box_r = sub(r, 0.12, 0.18, 0.88, 0.82);
+            p.rect_filled(box_r, CornerRadius::same(2), Color32::from_gray(235));
+            p.rect_filled(sub(r, 0.12, 0.18, 0.88, 0.34), CornerRadius::same(1), SLATE);
+            p.rect_stroke(box_r, CornerRadius::same(2), Stroke::new(w * 0.85, SLATE), StrokeKind::Inside);
+            line(p, r, &[(0.26, 0.50), (0.40, 0.60), (0.26, 0.70)], Stroke::new(w * 1.0, TEAL));
+            line(p, r, &[(0.48, 0.70), (0.70, 0.70)], Stroke::new(w * 1.0, TEAL));
         }
         Icon::Archive => parcel(p, r, ink),
         Icon::Up => {

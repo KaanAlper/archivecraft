@@ -131,7 +131,7 @@ pub fn show_job(app: &mut App, ctx: &egui::Context) {
     if job.kind == crate::jobs::JobKind::Open {
         let p = job.ctl.progress.lock().map(|p| p.clone()).unwrap_or_default();
         let mut cancel = false;
-        let closed = super::show_dialog(ctx, "ac-progress", job.title.clone(), [390.0, 150.0], true, None, |ui| {
+        let closed = super::show_dialog(ctx, "ac-progress", job.title.clone(), [390.0, 150.0], false, None, |ui| {
             ui.set_width(ui.available_width().max(350.0));
             if !p.archive.is_empty() {
                 ui.add(egui::Label::new(egui::RichText::new(&p.archive).weak()).truncate());
@@ -181,7 +181,7 @@ pub fn show_job(app: &mut App, ctx: &egui::Context) {
         };
         let extra_row = p.running_ratio().is_some();
         let want_h = if job.show_details { 365.0 } else { 205.0 } + if extra_row { 24.0 } else { 0.0 };
-        let closed = super::show_dialog(ctx, "ac-progress", job.title.clone(), [480.0, want_h], true, None, |ui| {
+        let closed = super::show_dialog(ctx, "ac-progress", job.title.clone(), [480.0, want_h], false, None, |ui| {
             ui.set_width(ui.available_width().max(430.0));
             egui::Grid::new("ac-prog-stats").num_columns(4).spacing([16.0, 4.0]).min_col_width(80.0).show(ui, |ui| {
                 ui.label(egui::RichText::new(tl!("Elapsed time:")).weak());
@@ -285,8 +285,12 @@ pub fn show_job(app: &mut App, ctx: &egui::Context) {
                         job.show_details = !job.show_details;
                         let new_h = if job.show_details { 365.0 } else { 205.0 } + if extra_row { 24.0 } else { 0.0 };
                         if ui.ctx().viewport_id() != egui::ViewportId::ROOT {
-                            let cur_w = ui.ctx().content_rect().width().max(480.0);
-                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(cur_w, new_h)));
+                            let have = ui.ctx().content_rect().size();
+                            let want = egui::vec2(480.0, new_h);
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::MaxInnerSize(want.max(have)));
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::MinInnerSize(want));
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::MaxInnerSize(want));
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::InnerSize(want));
                         }
                     }
                 });
@@ -314,7 +318,7 @@ pub fn show_job(app: &mut App, ctx: &egui::Context) {
     let mut answer: Option<Answer> = None;
     match q {
         Question::Replace { path, old_size, old_time, new_size, new_time } => {
-            let closed = super::show_dialog(ctx, "ac-replace", tl!("This file is already there"), [460.0, 230.0], true, None, |ui| {
+            let closed = super::show_dialog(ctx, "ac-replace", tl!("This file is already there"), [460.0, 230.0], false, None, |ui| {
                 ui.set_width(ui.available_width().max(420.0));
                 ui.heading(tl!("This file is already there"));
                 ui.add(egui::Label::new(egui::RichText::new(&path).monospace()).wrap());
@@ -403,7 +407,7 @@ impl PasswordPrompt {
         let mut result: Option<Option<String>> = None;
         let title = if self.archive.is_empty() { tl!("Password for this session") } else { tl!("This is locked") };
         let id = if self.job { "ac-pw-job" } else { "ac-pw" };
-        let closed = super::show_dialog(ctx, id, title, [390.0, 210.0], true, None, |ui| {
+        let closed = super::show_dialog(ctx, id, title, [390.0, 210.0], false, None, |ui| {
             ui.set_width(ui.available_width().max(350.0));
             if self.archive.is_empty() {
                 ui.heading(tl!("Password for this session"));
@@ -472,7 +476,7 @@ impl DiagWindow {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        super::show_dialog(ctx, "ac-diags", self.title.clone(), [580.0, 340.0], true, Some(&mut open), |ui| {
+        super::show_dialog(ctx, "ac-diags", self.title.clone(), [580.0, 340.0], false, Some(&mut open), |ui| {
             egui_extras::TableBuilder::new(ui)
                 .striped(true)
                 .resizable(true)
@@ -543,7 +547,7 @@ impl MessageBox {
 
     pub fn show(&mut self, _app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
-        let closed = super::show_dialog(ctx, "ac-msg", tl!("ArchiveCraft"), [440.0, 150.0], true, None, |ui| {
+        let closed = super::show_dialog(ctx, "ac-msg", tl!("ArchiveCraft"), [440.0, 150.0], false, None, |ui| {
             ui.set_max_width(ui.available_width().max(380.0));
             ui.horizontal(|ui| {
                 icons::show(ui, icons::Icon::Info, 30.0);

@@ -566,7 +566,7 @@ impl App {
         } else if row.is_archive {
             Icon::Archive
         } else {
-            Icon::File
+            icons::for_filename(&row.name)
         })
     }
 

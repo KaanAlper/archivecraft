@@ -435,7 +435,7 @@ impl PrefsDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let pages = [tl!("Look"), tl!("System"), tl!("Packing"), tl!("Paths"), tl!("File list"), tl!("Viewer"), tl!("Security"), tl!("Integration")];
-        let closed = super::show_dialog(ctx, "ac-prefs", tl!("Preferences"), [665.0, 430.0], true, None, |ui| {
+        let closed = super::show_dialog(ctx, "ac-prefs", tl!("Preferences"), [665.0, 440.0], false, None, |ui| {
             ui.set_width(ui.available_width().max(620.0));
             ui.heading(tl!("Preferences"));
             ui.horizontal_top(|ui| {
@@ -475,8 +475,8 @@ impl PrefsDialog {
     }
 
     fn ctx_items_modal(&mut self, ctx: &egui::Context) {
-        egui::Modal::new(egui::Id::unique("ac-prefs-ctx")).show(ctx, |ui| {
-            ui.set_width(580.0);
+        let closed = super::show_dialog(ctx, "ac-prefs-ctx", tl!("Context menu items"), [610.0, 390.0], false, None, |ui| {
+            ui.set_width(ui.available_width().max(570.0));
             ui.heading(tl!("Context menu items"));
             let items = &mut self.draft.integration.items;
             ui.columns(2, |c| {
@@ -539,11 +539,17 @@ impl PrefsDialog {
                 }
             });
         });
+        if closed {
+            if let Some(backup) = self.ctx_items_backup.take() {
+                self.draft.integration.items = backup;
+            }
+            self.ctx_items_open = false;
+        }
     }
 
     fn columns_modal(&mut self, ctx: &egui::Context) {
-        egui::Modal::new(egui::Id::unique("ac-prefs-cols")).show(ctx, |ui| {
-            ui.set_width(380.0);
+        let closed = super::show_dialog(ctx, "ac-prefs-cols", tl!("Columns"), [420.0, 260.0], false, None, |ui| {
+            ui.set_width(ui.available_width().max(380.0));
             ui.heading(tl!("Columns"));
             ui.columns(2, |c| {
                 group(&mut c[0], &tl!("Outside of archives"), |ui| {
@@ -581,11 +587,14 @@ impl PrefsDialog {
                 }
             });
         });
+        if closed {
+            self.columns_open = false;
+        }
     }
 
     fn font_modal(&mut self, ctx: &egui::Context) {
-        egui::Modal::new(egui::Id::unique("ac-prefs-font")).show(ctx, |ui| {
-            ui.set_width(380.0);
+        let closed = super::show_dialog(ctx, "ac-prefs-font", tl!("File list font"), [420.0, 270.0], false, None, |ui| {
+            ui.set_width(ui.available_width().max(380.0));
             ui.heading(tl!("File list font"));
             ui.columns(2, |c| {
                 group(&mut c[0], &tl!("Font"), |ui| {
@@ -635,6 +644,9 @@ impl PrefsDialog {
                 }
             });
         });
+        if closed {
+            self.font_open = false;
+        }
     }
 }
 

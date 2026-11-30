@@ -22,8 +22,8 @@ pub enum ListKind {
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum ViewerKind {
-    #[default]
     Internal,
+    #[default]
     SystemApp,
     External,
     Ask,
@@ -226,7 +226,7 @@ pub struct Viewer {
 impl Default for Viewer {
     fn default() -> Self {
         Viewer {
-            kind: ViewerKind::Internal,
+            kind: ViewerKind::SystemApp,
             word_wrap: true,
             detect_encoding: true,
             reuse_window: false,

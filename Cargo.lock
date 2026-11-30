@@ -274,7 +274,7 @@ dependencies = [
 
 [[package]]
 name = "archivecraft"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archivecraft-ui-egui",
  "winresource",
@@ -282,7 +282,7 @@ dependencies = [
 
 [[package]]
 name = "archivecraft-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archivecraft-engine",
  "clap",
@@ -290,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "archivecraft-engine"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archivecraft-formats",
  "archivecraft-model",
@@ -310,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "archivecraft-formats"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archivecraft-model",
  "chrono",
@@ -327,7 +327,7 @@ dependencies = [
 
 [[package]]
 name = "archivecraft-model"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "chrono",
  "serde",
@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "archivecraft-par2"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archivecraft-model",
  "crc32fast",
@@ -345,7 +345,7 @@ dependencies = [
 
 [[package]]
 name = "archivecraft-ui-egui"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archivecraft-engine",
  "chrono",

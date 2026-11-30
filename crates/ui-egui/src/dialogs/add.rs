@@ -324,8 +324,8 @@ impl AddDialog {
         let Some(form) = &mut self.pw else { return };
         let mut close = None;
         let fmt = self.opts.format;
-        egui::Modal::new(egui::Id::unique("ac-add-pw")).show(ctx, |ui| {
-            ui.set_width(340.0);
+        let closed = super::show_dialog(ctx, "ac-add-pw", tl!("Lock with a password"), [380.0, 270.0], false, None, |ui| {
+            ui.set_width(ui.available_width().max(340.0));
             ui.heading(tl!("Lock with a password"));
             ui.add_space(4.0);
             ui.label(tl!("Password"));
@@ -354,6 +354,9 @@ impl AddDialog {
                 close = Some(false);
             }
         });
+        if closed && close.is_none() {
+            close = Some(false);
+        }
         match close {
             Some(true) => {
                 let f = self.pw.take().unwrap_or_default();
@@ -402,7 +405,7 @@ impl AddDialog {
         let mut flow = Flow::Keep;
         let title = if self.fixed_format.is_some() { tl!("Add to an archive") } else { tl!("Pack into an archive") };
         let mut open = true;
-        super::show_dialog(ctx, "ac-add", title, [640.0, 460.0], true, Some(&mut open), |ui| {
+        super::show_dialog(ctx, "ac-add", title, [640.0, 460.0], false, Some(&mut open), |ui| {
             tabs(ui, &mut self.tab, &[tl!("Basics"), tl!("Extras"), tl!("Files"), tl!("Dates"), tl!("Note")]);
             ui.set_min_height(330.0);
             match self.tab {

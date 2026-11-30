@@ -231,7 +231,7 @@ impl ExtractDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        super::show_dialog(ctx, "ac-extract", tl!("Unpack"), [660.0, 440.0], true, Some(&mut open), |ui| {
+        super::show_dialog(ctx, "ac-extract", tl!("Unpack"), [660.0, 440.0], false, Some(&mut open), |ui| {
             tabs(ui, &mut self.tab, &[tl!("Where"), tl!("More"), tl!("Several archives")]);
             match self.tab {
                 0 => self.general(ui, app),

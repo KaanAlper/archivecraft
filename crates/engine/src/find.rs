@@ -104,7 +104,27 @@ fn stream_contains_any(r: &mut dyn Read, needles: &[Vec<u8>], fold: bool) -> boo
 }
 
 fn name_ok(q: &FindQuery, name: &str) -> bool {
-    q.names.is_empty() || q.names.iter().any(|p| wildcard(p, name))
+    if q.names.is_empty() {
+        return true;
+    }
+    q.names.iter().any(|p| {
+        if p.contains('*') || p.contains('?') {
+            wildcard(p, name)
+        } else {
+            let nl = name.to_ascii_lowercase();
+            let pl = p.to_ascii_lowercase();
+            nl.contains(&pl)
+        }
+    })
+}
+
+/// Search inside a single archive, optionally restricted to a subfolder inside it.
+pub fn find_in_archive(archive: &Path, folder: &str, password: Option<&str>, q: &FindQuery, ctl: &Ctl, on_hit: &mut dyn FnMut(Hit)) -> Result<usize> {
+    let n = needles(q);
+    let fold = !q.match_case && !q.hex;
+    ctl.stage("Searching");
+    ctl.check()?;
+    Ok(search_archive_dir(archive, folder, password, q, &n, fold, ctl, on_hit))
 }
 
 pub fn find(root: &Path, q: &FindQuery, ctl: &Ctl, on_hit: &mut dyn FnMut(Hit)) -> Result<usize> {
@@ -148,19 +168,50 @@ pub fn find(root: &Path, q: &FindQuery, ctl: &Ctl, on_hit: &mut dyn FnMut(Hit)) 
 }
 
 fn search_archive(p: &Path, q: &FindQuery, n: &[Vec<u8>], fold: bool, ctl: &Ctl, on_hit: &mut dyn FnMut(Hit)) -> usize {
+    search_archive_dir(p, "", None, q, n, fold, ctl, on_hit)
+}
+
+fn entry_in_folder(entry_path: &str, folder: &str, subfolders: bool) -> bool {
+    let prefix = folder.trim_matches('/');
+    let rel = if prefix.is_empty() {
+        entry_path
+    } else if let Some(rest) = entry_path.strip_prefix(prefix).and_then(|s| s.strip_prefix('/')) {
+        rest
+    } else {
+        return false;
+    };
+    subfolders || !rel.contains('/')
+}
+
+#[allow(clippy::too_many_arguments)]
+fn search_archive_dir(
+    p: &Path,
+    folder: &str,
+    password: Option<&str>,
+    q: &FindQuery,
+    n: &[Vec<u8>],
+    fold: bool,
+    ctl: &Ctl,
+    on_hit: &mut dyn FnMut(Hit),
+) -> usize {
     let label = p.display().to_string();
-    let Ok(listing) = reader::list(p, None) else {
+    let Ok(listing) = reader::list(p, password) else {
         ctl.info(&label, "could not be searched (locked or damaged)");
         return 0;
     };
     let mut count = 0;
     if n.is_empty() {
-        for e in listing.entries.iter().filter(|e| !e.is_dir && name_ok(q, e.name())) {
+        for e in listing.entries.iter().filter(|e| !e.is_dir && entry_in_folder(&e.path, folder, q.subfolders) && name_ok(q, e.name())) {
             count += 1;
             on_hit(Hit { file: p.to_path_buf(), inner: Some(e.path.clone()), size: e.size });
         }
     } else {
-        let mut want = |e: &Entry| !e.is_dir && name_ok(q, e.name()) && !(q.skip_locked && e.encrypted);
+        let mut want = |e: &Entry| {
+            !e.is_dir
+                && entry_in_folder(&e.path, folder, q.subfolders)
+                && name_ok(q, e.name())
+                && !(q.skip_locked && e.encrypted && password.is_none())
+        };
         let mut f = |e: &Entry, r: &mut dyn Read| -> Result<()> {
             ctl.check()?;
             if stream_contains_any(r, n, fold) {
@@ -169,7 +220,7 @@ fn search_archive(p: &Path, q: &FindQuery, n: &[Vec<u8>], fold: bool, ctl: &Ctl,
             }
             Ok(())
         };
-        if let Err(e) = reader::visit_ctl(p, None, &mut want, &mut f, Some(ctl)) {
+        if let Err(e) = reader::visit_ctl(p, password, &mut want, &mut f, Some(ctl)) {
             ctl.info(&label, format!("search stopped inside: {e}"));
         }
     }
