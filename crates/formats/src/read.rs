@@ -3,7 +3,7 @@
 
 use crate::volumes;
 use crate::{isofmt, rarfmt, sevenzfmt, tarfmt, zipfmt};
-use archivecraft_model::{Entry, Error, Format, Listing, Result, normalize_name};
+use archivecraft_model::{Ctl, Entry, Error, Format, Listing, Result, normalize_name};
 use std::io::Read;
 use std::path::Path;
 
@@ -32,28 +32,34 @@ pub fn list(path: &Path, password: Option<&str>) -> Result<Listing> {
 }
 
 pub fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn) -> Result<()> {
+    visit_ctl(path, password, want, f, None)
+}
+
+pub fn visit_ctl(path: &Path, password: Option<&str>, want: Want, f: VisitFn, ctl: Option<&Ctl>) -> Result<()> {
     match detect(path)? {
-        Format::Zip => zipfmt::visit(path, password, want, f),
-        Format::SevenZ => sevenzfmt::visit(path, password, want, f),
-        Format::Rar => rarfmt::visit(path, password, want, f),
-        Format::Iso => isofmt::visit(path, want, f),
-        fmt => tarfmt::visit(path, fmt, want, f),
+        Format::Zip => zipfmt::visit(path, password, want, f, ctl),
+        Format::SevenZ => sevenzfmt::visit(path, password, want, f, ctl),
+        Format::Rar => rarfmt::visit(path, password, want, f, ctl),
+        Format::Iso => isofmt::visit(path, want, f, ctl),
+        fmt => tarfmt::visit(path, fmt, want, f, ctl),
     }
 }
 
 /// Read one item fully into memory (for previews), up to `limit` bytes.
 pub fn read_one(path: &Path, name: &str, password: Option<&str>, limit: u64) -> Result<Vec<u8>> {
     let target = normalize_name(name);
-    let mut out: Option<Vec<u8>> = None;
-    let mut want = |e: &Entry| out.is_none() && !e.is_dir && e.path == target;
     let mut got: Option<Vec<u8>> = None;
+    let mut want = |e: &Entry| !e.is_dir && e.path == target;
     let mut f = |_: &Entry, r: &mut dyn Read| -> Result<()> {
         let mut buf = Vec::new();
         r.take(limit).read_to_end(&mut buf)?;
         got = Some(buf);
-        Ok(())
+        Err(Error::Cancelled)
     };
-    visit(path, password, &mut want, &mut f)?;
-    out = got;
-    out.ok_or_else(|| Error::other(format!("\"{name}\" is not in the archive")))
+    match visit(path, password, &mut want, &mut f) {
+        Ok(()) => {}
+        Err(Error::Cancelled) if got.is_some() => {}
+        Err(e) => return Err(e),
+    }
+    got.ok_or_else(|| Error::other(format!("\"{name}\" is not in the archive")))
 }

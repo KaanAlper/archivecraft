@@ -36,8 +36,9 @@ impl NamePrompt {
 
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
-        egui::Modal::new(egui::Id::unique("ac-name")).show(ctx, |ui| {
-            ui.set_width(360.0);
+        let title = if self.current.is_some() { tl!("Rename") } else { tl!("New folder") };
+        let closed = super::show_dialog(ctx, "ac-name", title, [390.0, 140.0], true, None, |ui| {
+            ui.set_width(ui.available_width().max(350.0));
             ui.label(if self.current.is_some() { tl!("New name:") } else { tl!("Name of the new folder:") });
             let r = ui.add(egui::TextEdit::singleline(&mut self.text).desired_width(f32::INFINITY));
             r.request_focus();
@@ -62,7 +63,7 @@ impl NamePrompt {
                 flow = Flow::Close;
             }
         });
-        flow
+        if closed { Flow::Close } else { flow }
     }
 }
 

@@ -3,7 +3,7 @@
 use crate::read::{VisitFn, Want};
 use crate::volumes;
 use crate::write::{Out, Sink};
-use archivecraft_model::{CreateOptions, Entry, Error, Format, Listing, Result};
+use archivecraft_model::{CreateOptions, Ctl, Entry, Error, Format, Listing, Result};
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::Path;
@@ -80,10 +80,29 @@ pub(crate) fn list(path: &Path, format: Format) -> Result<Listing> {
     })
 }
 
-pub(crate) fn visit(path: &Path, format: Format, want: Want, f: VisitFn) -> Result<()> {
-    let mut ar = tar::Archive::new(tar_stream(path, format)?);
-    for e in ar.entries()? {
-        let mut e = e?;
+pub(crate) fn visit(path: &Path, format: Format, want: Want, f: VisitFn, ctl: Option<&Ctl>) -> Result<()> {
+    struct CancelRead<'a, R> {
+        inner: R,
+        ctl: Option<&'a Ctl>,
+    }
+    impl<R: Read> Read for CancelRead<'_, R> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if let Some(c) = self.ctl
+                && let Err(e) = c.check()
+            {
+                return Err(io::Error::new(io::ErrorKind::Interrupted, e.to_string()));
+            }
+            self.inner.read(buf)
+        }
+    }
+
+    let mut ar = tar::Archive::new(CancelRead { inner: tar_stream(path, format)?, ctl });
+    let entries = ar.entries().map_err(|e| if ctl.is_some_and(|c| c.is_cancelled()) { Error::Cancelled } else { Error::Io(e) })?;
+    for e in entries {
+        if let Some(c) = ctl {
+            c.check()?;
+        }
+        let mut e = e.map_err(|err| if ctl.is_some_and(|c| c.is_cancelled()) { Error::Cancelled } else { Error::Io(err) })?;
         if !tar_is_content(e.header().entry_type()) {
             continue;
         }

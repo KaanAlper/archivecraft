@@ -169,7 +169,7 @@ fn search_archive(p: &Path, q: &FindQuery, n: &[Vec<u8>], fold: bool, ctl: &Ctl,
             }
             Ok(())
         };
-        if let Err(e) = reader::visit(p, None, &mut want, &mut f) {
+        if let Err(e) = reader::visit_ctl(p, None, &mut want, &mut f, Some(ctl)) {
             ctl.info(&label, format!("search stopped inside: {e}"));
         }
     }

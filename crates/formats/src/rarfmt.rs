@@ -4,7 +4,7 @@
 use crate::conv::Ac;
 use crate::read::{VisitFn, Want};
 use crate::volumes;
-use archivecraft_model::{Entry, Error, Format, Listing, Result};
+use archivecraft_model::{Ctl, Entry, Error, Format, Listing, Result};
 use std::io;
 use std::path::Path;
 use std::time::SystemTime;
@@ -51,14 +51,32 @@ pub(crate) fn list(path: &Path, password: Option<&str>) -> Result<Listing> {
     })
 }
 
-pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn) -> Result<()> {
-    use std::cell::RefCell;
-    use std::rc::Rc;
+pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn, ctl: Option<&Ctl>) -> Result<()> {
+    use std::collections::HashMap;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc::{self, Receiver, SyncSender};
 
-    struct Shared(Rc<RefCell<Vec<u8>>>);
-    impl io::Write for Shared {
+    const CHUNK_SIZE: usize = 256 * 1024;
+    const CHANNEL_SLOTS: usize = 8;
+
+    fn wait_or_cancel(cancel: &Option<Arc<AtomicBool>>, pause: &Option<Arc<AtomicBool>>) -> io::Result<()> {
+        while pause.as_ref().is_some_and(|p| p.load(Ordering::Relaxed)) && !cancel.as_ref().is_some_and(|c| c.load(Ordering::Relaxed)) {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        if cancel.as_ref().is_some_and(|c| c.load(Ordering::Relaxed)) {
+            return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+        }
+        Ok(())
+    }
+
+    struct CancelSink {
+        cancel: Option<Arc<AtomicBool>>,
+        pause: Option<Arc<AtomicBool>>,
+    }
+    impl io::Write for CancelSink {
         fn write(&mut self, b: &[u8]) -> io::Result<usize> {
-            self.0.borrow_mut().extend_from_slice(b);
+            wait_or_cancel(&self.cancel, &self.pause)?;
             Ok(b.len())
         }
         fn flush(&mut self) -> io::Result<()> {
@@ -66,40 +84,181 @@ pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn)
         }
     }
 
-    let ar = open(path, password)?;
-    let pw = password.filter(|p| !p.is_empty()).map(|p| p.as_bytes());
-    // Each item's bytes are collected while the next item opens, then handed on.
-    let mut pending: Option<(Entry, Rc<RefCell<Vec<u8>>>)> = None;
-    let mut failure: Option<Error> = None;
-    {
-        let mut flush = |pending: &mut Option<(Entry, Rc<RefCell<Vec<u8>>>)>, failure: &mut Option<Error>| {
-            if let Some((en, buf)) = pending.take()
-                && failure.is_none()
-            {
-                let data = std::mem::take(&mut *buf.borrow_mut());
-                if let Err(e) = f(&en, &mut io::Cursor::new(data)) {
-                    *failure = Some(e);
+    struct ChanWriter {
+        tx: SyncSender<Vec<u8>>,
+        buf: Vec<u8>,
+        cancel: Option<Arc<AtomicBool>>,
+        pause: Option<Arc<AtomicBool>>,
+        broken: bool,
+    }
+    impl ChanWriter {
+        fn flush_buf(&mut self) -> io::Result<()> {
+            if !self.buf.is_empty() && !self.broken {
+                let chunk = std::mem::replace(&mut self.buf, Vec::with_capacity(CHUNK_SIZE));
+                if self.tx.send(chunk).is_err() {
+                    self.broken = true;
+                    return Err(io::Error::new(io::ErrorKind::BrokenPipe, "stopped"));
                 }
             }
-        };
-        let res = ar.extract_to(pw, |meta| {
-            flush(&mut pending, &mut failure);
-            let mut en = Entry::new(&meta.name_lossy(), meta.is_directory);
-            en.modified = rar_time(meta.modified);
-            if failure.is_some() || !want(&en) {
-                return Ok(Box::new(io::sink()) as Box<dyn io::Write>);
-            }
-            let buf = Rc::new(RefCell::new(Vec::new()));
-            pending = Some((en, buf.clone()));
-            Ok(Box::new(Shared(buf)) as Box<dyn io::Write>)
-        });
-        if let Err(e) = res {
-            failure.get_or_insert(crate::conv::rar_err(e));
+            Ok(())
         }
-        flush(&mut pending, &mut failure);
     }
-    match failure {
-        Some(e) => Err(e),
-        None => Ok(()),
+    impl io::Write for ChanWriter {
+        fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+            wait_or_cancel(&self.cancel, &self.pause)?;
+            if self.broken {
+                return Err(io::Error::new(io::ErrorKind::BrokenPipe, "stopped"));
+            }
+            if self.buf.len() + b.len() >= CHUNK_SIZE {
+                self.flush_buf()?;
+                if b.len() >= CHUNK_SIZE {
+                    if self.tx.send(b.to_vec()).is_err() {
+                        self.broken = true;
+                        return Err(io::Error::new(io::ErrorKind::BrokenPipe, "stopped"));
+                    }
+                    return Ok(b.len());
+                }
+            }
+            self.buf.extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            self.flush_buf()
+        }
     }
+    impl Drop for ChanWriter {
+        fn drop(&mut self) {
+            if !self.buf.is_empty() && !self.broken {
+                let chunk = std::mem::take(&mut self.buf);
+                let _ = self.tx.send(chunk);
+            }
+        }
+    }
+
+    struct ChanReader {
+        rx: Receiver<Vec<u8>>,
+        cur: Vec<u8>,
+        pos: usize,
+    }
+    impl ChanReader {
+        fn new(rx: Receiver<Vec<u8>>) -> Self {
+            Self { rx, cur: Vec::new(), pos: 0 }
+        }
+    }
+    impl io::Read for ChanReader {
+        fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+            if out.is_empty() {
+                return Ok(0);
+            }
+            while self.pos >= self.cur.len() {
+                match self.rx.recv() {
+                    Ok(chunk) => {
+                        self.cur = chunk;
+                        self.pos = 0;
+                    }
+                    Err(_) => return Ok(0),
+                }
+            }
+            let n = (self.cur.len() - self.pos).min(out.len());
+            out[..n].copy_from_slice(&self.cur[self.pos..self.pos + n]);
+            self.pos += n;
+            Ok(n)
+        }
+    }
+
+    let cancel = ctl.map(|c| c.cancel_token());
+    let pause = ctl.map(|c| c.pause_token());
+    let is_cancelled = || cancel.as_ref().is_some_and(|c| c.load(Ordering::Relaxed));
+    if is_cancelled() {
+        return Err(Error::Cancelled);
+    }
+
+    type EntryMsg = (Entry, SyncSender<Option<SyncSender<Vec<u8>>>>);
+    let (entry_tx, entry_rx) = mpsc::sync_channel::<EntryMsg>(0);
+    let mut failure: Option<Error> = None;
+
+    let worker_res: Result<()> = std::thread::scope(|s| {
+        let worker_cancel = cancel.clone();
+        let handle = s.spawn(move || -> Result<()> {
+            let ar = open(path, password)?;
+            let sizes: HashMap<String, u64> = ar
+                .members()
+                .map(|m| {
+                    let name = m.decoded_name(None).map(|c| String::from_utf8_lossy(&c).to_string()).unwrap_or_else(|_| m.meta.name_lossy());
+                    (archivecraft_model::normalize_name(&name), m.meta.unpacked_size)
+                })
+                .collect();
+            let pw = password.filter(|p| !p.is_empty()).map(|p| p.as_bytes());
+            let res = ar.extract_to(pw, |meta| {
+                if worker_cancel.as_ref().is_some_and(|c| c.load(Ordering::Relaxed)) {
+                    return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled").into());
+                }
+                let mut en = Entry::new(&meta.name_lossy(), meta.is_directory);
+                en.modified = rar_time(meta.modified);
+                if let Some(&sz) = sizes.get(&en.path) {
+                    en.size = sz;
+                }
+                let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+                if entry_tx.send((en, reply_tx)).is_err() {
+                    return Err(io::Error::new(io::ErrorKind::BrokenPipe, "stopped").into());
+                }
+                match reply_rx.recv() {
+                    Ok(Some(data_tx)) => Ok(Box::new(ChanWriter {
+                        tx: data_tx,
+                        buf: Vec::with_capacity(CHUNK_SIZE),
+                        cancel: worker_cancel.clone(),
+                        pause: pause.clone(),
+                        broken: false,
+                    }) as Box<dyn io::Write>),
+                    Ok(None) => Ok(Box::new(CancelSink { cancel: worker_cancel.clone(), pause: pause.clone() }) as Box<dyn io::Write>),
+                    Err(_) => Err(io::Error::new(io::ErrorKind::BrokenPipe, "stopped").into()),
+                }
+            });
+            drop(entry_tx);
+            match res {
+                Ok(()) => Ok(()),
+                Err(e) => {
+                    if worker_cancel.as_ref().is_some_and(|c| c.load(Ordering::Relaxed)) {
+                        Err(Error::Cancelled)
+                    } else {
+                        Err(crate::conv::rar_err(e))
+                    }
+                }
+            }
+        });
+
+        while let Ok((en, reply_tx)) = entry_rx.recv() {
+            if failure.is_some() {
+                drop(reply_tx);
+                break;
+            }
+            if is_cancelled() {
+                failure = Some(Error::Cancelled);
+                drop(reply_tx);
+                break;
+            }
+            if !want(&en) {
+                let _ = reply_tx.send(None);
+                continue;
+            }
+            let (data_tx, data_rx) = mpsc::sync_channel::<Vec<u8>>(CHANNEL_SLOTS);
+            if reply_tx.send(Some(data_tx)).is_err() {
+                break;
+            }
+            let mut reader = ChanReader::new(data_rx);
+            if let Err(e) = f(&en, &mut reader) {
+                failure = Some(e);
+                drop(reader);
+                break;
+            }
+        }
+        drop(entry_rx);
+
+        handle.join().unwrap_or_else(|_| Err(Error::other("RAR worker panicked")))
+    });
+
+    if let Some(e) = failure {
+        return Err(e);
+    }
+    worker_res
 }

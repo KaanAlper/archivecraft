@@ -1,7 +1,7 @@
 //! Look inside a file without unpacking it: text (with encoding detection), pictures, or a
 //! hexadecimal dump for anything else.
 
-use super::{Flow, window};
+use super::Flow;
 use crate::settings::Viewer as ViewerPrefs;
 use crate::state::App;
 use crate::{tf, tl};
@@ -10,10 +10,60 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_VIEWER_ID: AtomicU64 = AtomicU64::new(1);
 
+/// Maximum UTF-8 bytes handed to egui's multiline TextEdit so huge text files never freeze the UI.
+const TEXT_PREVIEW_LIMIT: usize = 512 * 1024;
+/// Maximum image dimension uploaded as a GPU texture.
+const MAX_TEXTURE_DIM: u32 = 4096;
+/// Maximum bytes rendered in the hexadecimal dump.
+const HEX_PREVIEW_LIMIT: usize = 64 * 1024;
+
 enum Body {
-    Text(String, &'static str),
+    Text(String, &'static str, bool),
     Picture(egui::TextureHandle, [usize; 2]),
     Bytes(String),
+}
+
+enum PreparedBody {
+    Text(String, &'static str, bool),
+    Picture(Vec<u8>, [usize; 2]),
+    Bytes(String),
+}
+
+/// Decoded viewer content prepared on a worker thread, ready to turn into a [`Viewer`] on the UI thread.
+pub struct PreparedViewer {
+    name: String,
+    size: usize,
+    body: PreparedBody,
+    wrap: bool,
+    hex_preview: String,
+    ask: bool,
+}
+
+impl PreparedViewer {
+    pub fn prepare(name: String, data: Vec<u8>, prefs: ViewerPrefs, ask: bool) -> Self {
+        let size = data.len();
+        let hex_preview = hex_dump(&data, HEX_PREVIEW_LIMIT);
+        let body = if let Ok(img) = image::load_from_memory(&data) {
+            let img =
+                if img.width() > MAX_TEXTURE_DIM || img.height() > MAX_TEXTURE_DIM { img.thumbnail(MAX_TEXTURE_DIM, MAX_TEXTURE_DIM) } else { img };
+            let rgba = img.to_rgba8();
+            let dims = [rgba.width() as usize, rgba.height() as usize];
+            PreparedBody::Picture(rgba.into_raw(), dims)
+        } else if let Some((mut t, enc)) = decode_text(&data, prefs.detect_encoding) {
+            let truncated = t.len() > TEXT_PREVIEW_LIMIT;
+            if truncated {
+                let mut end = TEXT_PREVIEW_LIMIT;
+                while end > 0 && !t.is_char_boundary(end) {
+                    end -= 1;
+                }
+                t.truncate(end);
+            }
+            PreparedBody::Text(t, enc, truncated)
+        } else {
+            PreparedBody::Bytes(hex_preview.clone())
+        };
+        PreparedViewer { name, size, body, wrap: prefs.word_wrap, hex_preview, ask }
+    }
 }
 
 pub struct Viewer {
@@ -23,7 +73,7 @@ pub struct Viewer {
     body: Body,
     wrap: bool,
     hex: bool,
-    raw: Vec<u8>,
+    hex_preview: String,
     ask: bool,
 }
 
@@ -73,36 +123,50 @@ pub fn hex_dump(data: &[u8], limit: usize) -> String {
 }
 
 impl Viewer {
-    pub fn new(ctx: &egui::Context, name: String, data: Vec<u8>, prefs: ViewerPrefs, ask: bool) -> Viewer {
-        let body = if let Ok(img) = image::load_from_memory(&data) {
-            let rgba = img.to_rgba8();
-            let size = [rgba.width() as usize, rgba.height() as usize];
-            let tex = ctx.load_texture(
-                format!("ac-view-{name}"),
-                egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()),
-                egui::TextureOptions::LINEAR,
-            );
-            Body::Picture(tex, size)
-        } else if let Some((t, enc)) = decode_text(&data, prefs.detect_encoding) {
-            Body::Text(t, enc)
-        } else {
-            Body::Bytes(hex_dump(&data, 64 * 1024))
-        };
+    pub fn from_prepared(ctx: &egui::Context, prepared: PreparedViewer) -> Viewer {
         let id = NEXT_VIEWER_ID.fetch_add(1, Ordering::Relaxed);
-        Viewer { id, name, size: data.len(), body, wrap: prefs.word_wrap, hex: false, raw: data, ask }
+        let body = match prepared.body {
+            PreparedBody::Picture(rgba, size) => {
+                let tex = ctx.load_texture(
+                    format!("ac-view-{id}-{}", prepared.name),
+                    egui::ColorImage::from_rgba_unmultiplied(size, &rgba),
+                    egui::TextureOptions::LINEAR,
+                );
+                Body::Picture(tex, size)
+            }
+            PreparedBody::Text(t, enc, truncated) => Body::Text(t, enc, truncated),
+            PreparedBody::Bytes(s) => Body::Bytes(s),
+        };
+        Viewer {
+            id,
+            name: prepared.name,
+            size: prepared.size,
+            body,
+            wrap: prepared.wrap,
+            hex: false,
+            hex_preview: prepared.hex_preview,
+            ask: prepared.ask,
+        }
+    }
+
+    pub fn new(ctx: &egui::Context, name: String, data: Vec<u8>, prefs: ViewerPrefs, ask: bool) -> Viewer {
+        Self::from_prepared(ctx, PreparedViewer::prepare(name, data, prefs, ask))
     }
 
     pub fn show(&mut self, _app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
         let wid = format!("ac-viewer-{}", self.id);
-        window(ctx, tf!("Looking at {n}", n = self.name), &wid).open(&mut open).default_size([720.0, 520.0]).show(ctx, |ui| {
+        super::show_dialog(ctx, &wid, tf!("Looking at {n}", n = self.name), [720.0, 520.0], true, Some(&mut open), |ui| {
             ui.horizontal(|ui| {
                 ui.label(tf!("{n} bytes", n = archivecraft_engine::model::util::group_digits(self.size as u64)));
-                if let Body::Text(_, enc) = &self.body {
+                if let Body::Text(_, enc, truncated) = &self.body {
                     ui.separator();
                     ui.label(*enc);
                     ui.checkbox(&mut self.wrap, tl!("Wrap long lines"));
+                    if *truncated {
+                        ui.label(egui::RichText::new(tl!("(showing first 512 KB)")).weak());
+                    }
                 }
                 ui.checkbox(&mut self.hex, tl!("Show as bytes"));
                 if self.ask {
@@ -112,12 +176,16 @@ impl Viewer {
             ui.separator();
             egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
                 if self.hex {
-                    let mut s = hex_dump(&self.raw, 64 * 1024);
-                    ui.add(egui::TextEdit::multiline(&mut s).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY).interactive(true));
+                    ui.add(
+                        egui::TextEdit::multiline(&mut self.hex_preview)
+                            .font(egui::TextStyle::Monospace)
+                            .desired_width(f32::INFINITY)
+                            .interactive(true),
+                    );
                     return;
                 }
                 match &mut self.body {
-                    Body::Text(t, _) => {
+                    Body::Text(t, _, _) => {
                         let mut te = egui::TextEdit::multiline(t).font(egui::TextStyle::Monospace).desired_width(if self.wrap {
                             ui.available_width()
                         } else {

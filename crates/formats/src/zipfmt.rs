@@ -5,7 +5,7 @@ use crate::conv::Ac;
 use crate::read::{VisitFn, Want};
 use crate::volumes::{self, MultiReader};
 use crate::write::{Out, Sink};
-use archivecraft_model::{Entry, Error, Format, Listing, Result};
+use archivecraft_model::{Ctl, Entry, Error, Format, Listing, Result};
 use std::collections::BTreeSet;
 use std::io::{self, Read, Write};
 use std::path::Path;
@@ -67,9 +67,12 @@ pub(crate) fn list(path: &Path) -> Result<Listing> {
     })
 }
 
-pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn) -> Result<()> {
+pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn, ctl: Option<&Ctl>) -> Result<()> {
     let mut za = zip_open(path)?;
     for i in 0..za.len() {
+        if let Some(c) = ctl {
+            c.check()?;
+        }
         let en = {
             let e = za.by_index_data(i).ac()?;
             zip_entry!(&e)

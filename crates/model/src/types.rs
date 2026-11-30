@@ -371,6 +371,8 @@ pub struct Progress {
     pub total_items: u64,
     /// Bytes written to the new archive so far (for the running ratio).
     pub out_bytes: u64,
+    /// Bytes already reported live by a push-style reader (e.g. RAR) before `visit`'s pull pass.
+    pub skip_next_bytes: u64,
 }
 
 impl Progress {
@@ -435,9 +437,9 @@ pub struct Diag {
 /// Shared between a running job and whoever watches it: progress, stop and pause flags,
 /// questions, and the list of problems found.
 pub struct Ctl {
-    cancel: AtomicBool,
-    pause: AtomicBool,
-    pub progress: Mutex<Progress>,
+    cancel: Arc<AtomicBool>,
+    pause: Arc<AtomicBool>,
+    pub progress: Arc<Mutex<Progress>>,
     asker: Mutex<Option<Asker>>,
     pub diags: Mutex<Vec<Diag>>,
     pub started: std::time::Instant,
@@ -446,9 +448,9 @@ pub struct Ctl {
 impl Default for Ctl {
     fn default() -> Self {
         Ctl {
-            cancel: AtomicBool::new(false),
-            pause: AtomicBool::new(false),
-            progress: Mutex::new(Progress::default()),
+            cancel: Arc::new(AtomicBool::new(false)),
+            pause: Arc::new(AtomicBool::new(false)),
+            progress: Arc::new(Mutex::new(Progress::default())),
             asker: Mutex::new(None),
             diags: Mutex::new(Vec::new()),
             started: std::time::Instant::now(),
@@ -471,6 +473,15 @@ impl Ctl {
     }
     pub fn is_cancelled(&self) -> bool {
         self.cancel.load(Ordering::SeqCst)
+    }
+    pub fn cancel_token(&self) -> Arc<AtomicBool> {
+        self.cancel.clone()
+    }
+    pub fn pause_token(&self) -> Arc<AtomicBool> {
+        self.pause.clone()
+    }
+    pub fn progress_handle(&self) -> Arc<Mutex<Progress>> {
+        self.progress.clone()
     }
     pub fn set_paused(&self, p: bool) {
         self.pause.store(p, Ordering::SeqCst);
@@ -498,9 +509,16 @@ impl Ctl {
         p.done_items = 0;
         p.done_bytes = 0;
         p.out_bytes = 0;
+        p.skip_next_bytes = 0;
     }
     pub fn item(&self, name: &str, size: u64) {
         let mut p = self.progress.lock().unwrap();
+        if p.current == name && p.skip_next_bytes > 0 {
+            if p.item_total == 0 {
+                p.item_total = size;
+            }
+            return;
+        }
         p.current = name.to_string();
         p.done_items += 1;
         p.item_done = 0;
@@ -508,6 +526,14 @@ impl Ctl {
     }
     pub fn add_bytes(&self, n: u64) {
         let mut p = self.progress.lock().unwrap();
+        if p.skip_next_bytes > 0 {
+            let skipped = n.min(p.skip_next_bytes);
+            p.skip_next_bytes -= skipped;
+            let rem = n - skipped;
+            p.done_bytes += rem;
+            p.item_done += rem;
+            return;
+        }
         p.done_bytes += n;
         p.item_done += n;
     }

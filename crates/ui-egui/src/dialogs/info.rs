@@ -1,7 +1,7 @@
 //! Archive details: totals, compression ratio with a bar, and the archive's note (view/edit for
 //! ZIP).
 
-use super::{Flow, tabs, window};
+use super::{Flow, tabs};
 use crate::state::{App, Pick};
 use crate::{icons, tl};
 use archivecraft_engine::model::Listing;
@@ -89,7 +89,7 @@ impl InfoDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        window(ctx, tl!("Archive details"), "ac-info").open(&mut open).resizable(false).default_width(480.0).show(ctx, |ui| {
+        super::show_dialog(ctx, "ac-info", tl!("Archive details"), [500.0, 360.0], true, Some(&mut open), |ui| {
             tabs(ui, &mut self.tab, &[tl!("Summary"), tl!("Note")]);
             match &self.listing {
                 Err(e) => {

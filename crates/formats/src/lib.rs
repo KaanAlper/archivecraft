@@ -12,5 +12,5 @@ pub mod volumes;
 pub mod write;
 pub mod zipfmt;
 
-pub use read::{VisitFn, Want, detect, list, read_one, visit};
+pub use read::{VisitFn, Want, detect, list, read_one, visit, visit_ctl};
 pub use write::{CountingWriter, Sink, open_sink};

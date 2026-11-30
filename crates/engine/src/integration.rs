@@ -457,7 +457,31 @@ pub fn install_with_options(exe: &Path, places: &Places, targets: Targets, opts:
         }
         write(&path, &text, false, &mut written)?;
     }
+    refresh_desktop_caches(places);
     Ok(written)
+}
+
+/// Ask desktop environments (freedesktop / KDE) to pick up updated `.desktop` files and MIME
+/// associations right away. Only runs for the real user directories so tests never touch them.
+fn refresh_desktop_caches(places: &Places) {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let Some(real) = Places::for_user() else {
+            return;
+        };
+        if places.data != real.data && places.config != real.config {
+            return;
+        }
+        let apps = places.data.join("applications");
+        if apps.is_dir() {
+            let _ = std::process::Command::new("update-desktop-database").arg(&apps).status();
+        }
+        if std::process::Command::new("kbuildsycoca6").status().is_err() {
+            let _ = std::process::Command::new("kbuildsycoca5").status();
+        }
+    }
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    let _ = places;
 }
 
 fn xml_escape(s: &str) -> String {
@@ -496,6 +520,7 @@ pub fn uninstall(places: &Places) -> Result<Vec<PathBuf>> {
             removed.push(t);
         }
     }
+    refresh_desktop_caches(places);
     Ok(removed)
 }
 
@@ -565,6 +590,7 @@ pub fn set_defaults(places: &Places, labels: &[String]) -> Result<()> {
         fs::create_dir_all(p)?;
     }
     fs::write(path, out)?;
+    refresh_desktop_caches(places);
     Ok(())
 }
 

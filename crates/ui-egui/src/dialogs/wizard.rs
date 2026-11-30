@@ -142,8 +142,8 @@ impl Wizard {
         } else if !dropped.is_empty() && self.step == 2 {
             self.files.extend(dropped);
         }
-        egui::Modal::new(egui::Id::unique("ac-wizard")).show(ctx, |ui| {
-            ui.set_width(420.0);
+        let closed = super::show_dialog(ctx, "ac-wizard", tl!("Guide"), [460.0, 290.0], true, None, |ui| {
+            ui.set_width(ui.available_width().max(420.0));
             ui.horizontal(|ui| {
                 icons::show(ui, Icon::Guide, 48.0);
                 ui.add_space(10.0);
@@ -182,6 +182,6 @@ impl Wizard {
                 }
             });
         });
-        flow
+        if closed { Flow::Close } else { flow }
     }
 }

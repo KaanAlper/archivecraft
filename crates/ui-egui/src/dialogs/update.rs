@@ -51,8 +51,8 @@ impl UpdateDialog {
         self.advance(app, ctx);
         let mut flow = Flow::Keep;
         let mut next = None;
-        egui::Modal::new(egui::Id::unique("ac-update")).show(ctx, |ui| {
-            ui.set_width(420.0);
+        let closed = super::show_dialog(ctx, "ac-update", tl!("Updates"), [450.0, 200.0], true, None, |ui| {
+            ui.set_width(ui.available_width().max(400.0));
             ui.heading(tl!("Updates"));
             ui.add_space(6.0);
             let btn = egui::vec2(88.0, 26.0);
@@ -144,7 +144,7 @@ impl UpdateDialog {
         if let Some(s) = next {
             self.stage = s;
         }
-        flow
+        if closed { Flow::Close } else { flow }
     }
 
     /// Moves on when the background work of the current stage has finished.

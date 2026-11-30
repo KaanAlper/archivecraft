@@ -5,7 +5,7 @@ use crate::conv::Ac;
 use crate::read::{VisitFn, Want};
 use crate::volumes::{self, MultiReader};
 use crate::write::{Out, Sink};
-use archivecraft_model::{CreateOptions, Entry, Error, Format, Listing, Result};
+use archivecraft_model::{CreateOptions, Ctl, Entry, Error, Format, Listing, Result};
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
@@ -78,7 +78,10 @@ pub(crate) fn list(path: &Path, password: Option<&str>) -> Result<Listing> {
     })
 }
 
-pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn) -> Result<()> {
+pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn, ctl: Option<&Ctl>) -> Result<()> {
+    if let Some(c) = ctl {
+        c.check()?;
+    }
     let mut reader = sevenz_open(path, password)?;
     let encrypted: Vec<bool> = (0..reader.archive().files.len()).map(|i| reader.archive().is_file_encrypted(i)).collect();
     if encrypted.iter().any(|e| *e) && password.is_none_or(|p| p.is_empty()) {
@@ -87,6 +90,12 @@ pub(crate) fn visit(path: &Path, password: Option<&str>, want: Want, f: VisitFn)
     let mut failure: Option<Error> = None;
     let mut index = 0usize;
     let res = reader.for_each_entries(|e, r| {
+        if let Some(c) = ctl
+            && let Err(err) = c.check()
+        {
+            failure = Some(err);
+            return Err(sevenz_rust2::Error::Other("stopped".into()));
+        }
         let enc = encrypted.get(index).copied().unwrap_or(false);
         index += 1;
         let en = sevenz_entry(e, enc);

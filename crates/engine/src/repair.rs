@@ -114,7 +114,7 @@ fn salvage_generic(archive: &Path, password: Option<&str>, sink: &mut dyn format
         }
         Ok(())
     };
-    if let Err(e) = formats::visit(archive, password, &mut want, &mut f) {
+    if let Err(e) = formats::visit_ctl(archive, password, &mut want, &mut f, Some(ctl)) {
         if matches!(e, Error::Cancelled) {
             return Err(e);
         }

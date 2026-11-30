@@ -2,7 +2,7 @@
 //! with files already there, keep broken files, folder names, removing the archive afterwards,
 //! and one folder per archive.
 
-use super::{Flow, group, ok_cancel, tabs, window};
+use super::{Flow, group, ok_cancel, tabs};
 use crate::state::{App, Pick};
 use crate::{tf, tl};
 use archivecraft_engine::model::{ExtractPaths, ExtractUpdate, Overwrite};
@@ -231,7 +231,7 @@ impl ExtractDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        window(ctx, tl!("Unpack"), "ac-extract").open(&mut open).default_width(640.0).show(ctx, |ui| {
+        super::show_dialog(ctx, "ac-extract", tl!("Unpack"), [660.0, 440.0], true, Some(&mut open), |ui| {
             tabs(ui, &mut self.tab, &[tl!("Where"), tl!("More"), tl!("Several archives")]);
             match self.tab {
                 0 => self.general(ui, app),

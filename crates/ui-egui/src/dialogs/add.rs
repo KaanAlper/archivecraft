@@ -1,7 +1,7 @@
 //! "Pack into an archive": archive name, type, level, dictionary, split size, password and the
 //! other packing options, on five tabs. Options the chosen type cannot do are greyed out.
 
-use super::{Flow, group, ok_cancel, tabs, window};
+use super::{Flow, group, ok_cancel, tabs};
 use crate::state::{App, Pick};
 use crate::tl;
 use archivecraft_engine::model::util::{human_size, join_patterns, parse_patterns, parse_size};
@@ -402,7 +402,7 @@ impl AddDialog {
         let mut flow = Flow::Keep;
         let title = if self.fixed_format.is_some() { tl!("Add to an archive") } else { tl!("Pack into an archive") };
         let mut open = true;
-        window(ctx, title, "ac-add").open(&mut open).default_width(620.0).show(ctx, |ui| {
+        super::show_dialog(ctx, "ac-add", title, [640.0, 460.0], true, Some(&mut open), |ui| {
             tabs(ui, &mut self.tab, &[tl!("Basics"), tl!("Extras"), tl!("Files"), tl!("Dates"), tl!("Note")]);
             ui.set_min_height(330.0);
             match self.tab {

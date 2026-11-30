@@ -182,7 +182,7 @@ fn copy_existing(
         n += 1;
         Ok(())
     };
-    reader::visit(src, password, &mut want, &mut f)?;
+    reader::visit_ctl(src, password, &mut want, &mut f, Some(ctl))?;
     Ok(n)
 }
 
@@ -494,7 +494,7 @@ fn extract_inner(archive: &Path, opts: &ExtractOptions, password: Option<&str>, 
                 }
             }
         };
-        reader::visit(archive, pw, &mut want, &mut f)
+        reader::visit_ctl(archive, pw, &mut want, &mut f, Some(ctl))
     })?;
     report.password_used = used;
     Ok(report)
@@ -610,10 +610,17 @@ fn extract_one(
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
-    // Write next to the target, then move into place: a failed item never destroys the old file.
-    let part = target.with_file_name(format!(".{}.acpart", target.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()));
+    // When replacing an existing file, write to a sidecar first so a failed item never destroys
+    // the old file. For brand-new files, write directly to `target` so folders and files appear
+    // live in the file manager as extraction progresses.
+    let use_sidecar = existing.is_some();
+    let write_path = if use_sidecar {
+        target.with_file_name(format!(".{}.acpart", target.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()))
+    } else {
+        target.clone()
+    };
     let res = (|| -> Result<()> {
-        let mut f = io::BufWriter::new(File::create(&part)?);
+        let mut f = io::BufWriter::with_capacity(256 * 1024, File::create(&write_path)?);
         let mut pr = ProgressReader { inner: r, ctl };
         io::copy(&mut pr, &mut f)?;
         let f = f.into_inner().map_err(|e| e.into_error())?;
@@ -627,20 +634,24 @@ fn extract_one(
     })();
     match res {
         Ok(()) => {
-            if fs::symlink_metadata(&target).is_ok_and(|m| m.file_type().is_symlink()) {
-                // Replace the link itself, never what it points to.
-                fs::remove_file(&target)?;
+            if use_sidecar {
+                if fs::symlink_metadata(&target).is_ok_and(|m| m.file_type().is_symlink()) {
+                    // Replace the link itself, never what it points to.
+                    fs::remove_file(&target)?;
+                }
+                fs::rename(&write_path, &target)?;
             }
-            fs::rename(&part, &target)?;
             report.files += 1;
             Ok(())
         }
         Err(err) => {
             if opts.keep_broken && !err.is_password() && !matches!(err, Error::Cancelled) {
-                let _ = fs::rename(&part, &target);
+                if use_sidecar {
+                    let _ = fs::rename(&write_path, &target);
+                }
                 ctl.warn(label, format!("\"{}\" is damaged; the partial file was kept", e.path));
             } else {
-                let _ = fs::remove_file(&part);
+                let _ = fs::remove_file(&write_path);
             }
             Err(err)
         }
@@ -706,7 +717,7 @@ pub fn test(archive: &Path, password: Option<&str>, ctl: &Ctl) -> Result<TestRep
             checked.borrow_mut().insert(e.path.clone());
             Ok(())
         };
-        reader::visit(archive, pw, &mut want, &mut f)
+        reader::visit_ctl(archive, pw, &mut want, &mut f, Some(ctl))
     });
     match res {
         Ok(_) => {}
@@ -740,6 +751,52 @@ pub const PREVIEW_LIMIT: u64 = 64 * 1024 * 1024;
 
 pub fn read_entry(archive: &Path, name: &str, password: Option<&str>) -> Result<Vec<u8>> {
     reader::read_one(archive, name, password, PREVIEW_LIMIT)
+}
+
+/// Read one item into memory (up to [`PREVIEW_LIMIT`]) with progress, cancellation and password
+/// prompts through `ctl`. Returns the bytes and the password that unlocked the archive, if any.
+pub fn read_entry_ctl(archive: &Path, name: &str, password: Option<&str>, ctl: &Ctl) -> Result<(Vec<u8>, Option<String>)> {
+    ctl.archive(&archive.display().to_string());
+    ctl.stage("Opening");
+    ctl.check()?;
+    let target = normalize_name(name);
+    let fmt = reader::detect(archive)?;
+    let mut initial_pw = password.map(str::to_string);
+    if !fmt.is_tar_family() {
+        let (listing, pw) = with_password(archive, initial_pw.as_deref(), ctl, name, |p| reader::list(archive, p))?;
+        if let Some(p) = pw {
+            initial_pw = Some(p);
+        }
+        if let Some(entry) = listing.entries.iter().find(|e| !e.is_dir && e.path == target) {
+            ctl.set_totals(1, entry.size.min(PREVIEW_LIMIT));
+        } else {
+            return Err(Error::other(format!("\"{name}\" is not in the archive")));
+        }
+    } else {
+        ctl.set_totals(0, 0);
+    }
+    let (data, used) = with_password(archive, initial_pw.as_deref(), ctl, name, |pw| {
+        let mut got: Option<Vec<u8>> = None;
+        let mut want = |e: &Entry| !e.is_dir && e.path == target;
+        let mut f = |e: &Entry, r: &mut dyn Read| -> Result<()> {
+            ctl.check()?;
+            ctl.item(&e.path, e.size.min(PREVIEW_LIMIT));
+            let mut buf = Vec::new();
+            let pr = ProgressReader { inner: r, ctl };
+            pr.take(PREVIEW_LIMIT).read_to_end(&mut buf)?;
+            ctl.check()?;
+            got = Some(buf);
+            Err(Error::Cancelled)
+        };
+        match reader::visit_ctl(archive, pw, &mut want, &mut f, Some(ctl)) {
+            Ok(()) => {}
+            Err(Error::Cancelled) if got.is_some() && !ctl.is_cancelled() => {}
+            Err(e) => return Err(e),
+        }
+        ctl.check()?;
+        got.ok_or_else(|| Error::other(format!("\"{name}\" is not in the archive")))
+    })?;
+    Ok((data, used.or(initial_pw)))
 }
 
 /// Options matching an existing archive, for rewriting it.

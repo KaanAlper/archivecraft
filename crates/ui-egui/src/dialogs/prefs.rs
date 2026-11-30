@@ -413,6 +413,10 @@ impl PrefsDialog {
                 always_pack_for: ip.items.always_pack_for.clone(),
             };
             let prev = app.prefs.get().integration.clone();
+            let mut want = want;
+            if !self.defaults.is_empty() {
+                want.desktop_entry = true;
+            }
             if want != integration::installed(&places) || *ip != prev {
                 let _ = integration::uninstall(&places);
                 if (want != Targets::default() || opts.desktop_shortcut)
@@ -431,8 +435,8 @@ impl PrefsDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let pages = [tl!("Look"), tl!("System"), tl!("Packing"), tl!("Paths"), tl!("File list"), tl!("Viewer"), tl!("Security"), tl!("Integration")];
-        egui::Modal::new(egui::Id::unique("ac-prefs")).show(ctx, |ui| {
-            ui.set_width(640.0);
+        let closed = super::show_dialog(ctx, "ac-prefs", tl!("Preferences"), [665.0, 430.0], true, None, |ui| {
+            ui.set_width(ui.available_width().max(620.0));
             ui.heading(tl!("Preferences"));
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
@@ -467,7 +471,7 @@ impl PrefsDialog {
         if self.ctx_items_open {
             self.ctx_items_modal(ctx);
         }
-        flow
+        if closed { Flow::Close } else { flow }
     }
 
     fn ctx_items_modal(&mut self, ctx: &egui::Context) {

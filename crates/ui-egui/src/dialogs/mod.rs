@@ -126,8 +126,8 @@ pub fn show_all(app: &mut App, ctx: &egui::Context) {
 
 const STANDALONE: &str = "ac-standalone";
 const STANDALONE_DRAWN: &str = "ac-standalone-drawn";
-/// Smallest native window in standalone mode, so the questions a job can ask still fit.
-const STANDALONE_MIN: egui::Vec2 = egui::vec2(460.0, 320.0);
+/// Smallest native window in standalone mode, so compact progress popups fit tightly.
+const STANDALONE_MIN: egui::Vec2 = egui::vec2(440.0, 195.0);
 
 /// Started from the file manager (`--add`, `--extract`, …): the app is only its dialog, so each
 /// dialog is drawn as the native window itself rather than as a window floating inside one.
@@ -159,6 +159,58 @@ pub fn window(ctx: &egui::Context, title: impl Into<egui::WidgetText>, id: &str)
             .frame(frame);
     }
     egui::Window::new(title).id(win_id).collapsible(false).resizable(true).pivot(egui::Align2::CENTER_CENTER).default_pos(egui::pos2(480.0, 330.0))
+}
+
+/// Show a dialog in its own native OS window (freely movable outside the main ArchiveCraft window)
+/// when running normally on desktop. Falls back to an embedded egui window in standalone mode
+/// (where the app itself is already the dialog window) and in headless unit tests.
+///
+/// Returns `true` if the user clicked the native window's close (X) button.
+pub fn show_dialog(
+    ctx: &egui::Context,
+    id: &str,
+    title: impl Into<String>,
+    default_size: [f32; 2],
+    resizable: bool,
+    open: Option<&mut bool>,
+    mut add_contents: impl FnMut(&mut egui::Ui),
+) -> bool {
+    let title = title.into();
+    if standalone(ctx) || ctx.embed_viewports() {
+        if let Some(o) = open {
+            window(ctx, title, id).resizable(resizable).default_size(default_size).open(o).show(ctx, |ui| add_contents(ui));
+        } else if standalone(ctx) {
+            window(ctx, title, id).resizable(resizable).default_size(default_size).show(ctx, |ui| add_contents(ui));
+        } else {
+            egui::Modal::new(egui::Id::unique(id)).show(ctx, |ui| add_contents(ui));
+        }
+        return false;
+    }
+
+    let vp_id = egui::ViewportId::from_hash_of(("ac-vp", id));
+    let builder = egui::ViewportBuilder::default()
+        .with_title(title.clone())
+        .with_app_id("archivecraft")
+        .with_inner_size(default_size)
+        .with_min_inner_size([default_size[0].min(320.0), default_size[1].min(140.0)])
+        .with_resizable(resizable);
+
+    let mut open = open;
+    let mut close_clicked = false;
+    ctx.show_viewport_immediate(vp_id, builder, |ui, _class| {
+        let vctx = ui.ctx().clone();
+        if vctx.input(|i| i.viewport().close_requested()) {
+            close_clicked = true;
+            if let Some(o) = open.as_deref_mut() {
+                *o = false;
+            }
+        }
+        let frame = egui::Frame::central_panel(&vctx.global_style()).inner_margin(12.0);
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+            add_contents(ui);
+        });
+    });
+    close_clicked
 }
 
 /// Standalone mode, after every window has been drawn this frame: give the native window the
@@ -220,9 +272,16 @@ pub fn group<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui) 
 pub fn escape(ui: &egui::Ui) -> bool {
     let ctx = ui.ctx();
     let me = ui.layer_id();
-    let front = match ctx.memory(|m| m.top_modal_layer()) {
-        Some(top) => top == me,
-        None => ctx.memory(|m| m.areas().top_layer_id(egui::Order::Middle)) == Some(me),
+    let front = if ctx.viewport_id() != egui::ViewportId::ROOT {
+        match ctx.memory(|m| m.top_modal_layer()) {
+            Some(top) => top == me,
+            None => true,
+        }
+    } else {
+        match ctx.memory(|m| m.top_modal_layer()) {
+            Some(top) => top == me,
+            None => ctx.memory(|m| m.areas().top_layer_id(egui::Order::Middle)) == Some(me),
+        }
     };
     front && !egui::Popup::is_any_open(ctx) && take_escape(ctx)
 }
@@ -497,5 +556,59 @@ mod tests {
         }
         frame(&ctx, &mut app, true);
         assert!(app.ui_state.update.is_none());
+    }
+
+    #[test]
+    fn opening_archive_entry_runs_in_background_with_progress_popup() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("hello.txt");
+        std::fs::write(&src, b"hello from archive").unwrap();
+        let zip = tmp.path().join("sample.zip");
+        archivecraft_engine::ops::create(
+            &[src],
+            &zip,
+            &archivecraft_engine::model::CreateOptions::default(),
+            &archivecraft_engine::model::Ctl::default(),
+        )
+        .unwrap();
+
+        let ctx = egui::Context::default();
+        let mut app = App::new(&ctx, Launch { headless: true, ..Launch::default() });
+        app.open_archive(zip);
+        app.view_entry("hello.txt".into());
+
+        assert_eq!(app.job.as_ref().map(|j| j.kind), Some(crate::jobs::JobKind::Open));
+        frame(&ctx, &mut app, false);
+        assert!(ctx.memory(|m| m.area_rect(egui::Id::unique("ac-progress"))).is_some(), "loading popup should be drawn");
+
+        for _ in 0..200 {
+            app.poll_job();
+            if app.job.is_none() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(app.job.is_none(), "open job should finish");
+        assert_eq!(app.ui_state.viewers.len(), 1, "viewer should open after job completes");
+    }
+
+    #[test]
+    fn cancelling_open_popup_stops_job_without_opening() {
+        let ctx = egui::Context::default();
+        let mut app = App::new(&ctx, Launch { headless: true, ..Launch::default() });
+        app.job = Some(crate::jobs::Job::spawn(crate::jobs::JobKind::Open, "Opening big.bin".into(), ctx.clone(), false, |ctl| {
+            while !ctl.is_cancelled() {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            crate::state::Outcome::Opened(PathBuf::from("a.zip"), Err(archivecraft_engine::model::Error::Cancelled))
+        }));
+        let ctl = app.job.as_ref().unwrap().ctl.clone();
+        for _ in 0..3 {
+            frame(&ctx, &mut app, false);
+        }
+        frame(&ctx, &mut app, true);
+        assert!(ctl.is_cancelled(), "Escape should cancel the open popup");
+        assert!(app.job.is_none(), "cancelling the open popup should dismiss it immediately");
+        assert!(app.ui_state.viewers.is_empty(), "cancelled open must not open a viewer");
     }
 }

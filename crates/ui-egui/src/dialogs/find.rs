@@ -1,6 +1,6 @@
 //! Search: names and contents, in a folder and inside the archives there.
 
-use super::{Flow, group, window};
+use super::{Flow, group};
 use crate::rows::RowRef;
 use crate::state::{App, Pick};
 use crate::{tf, tl};
@@ -49,8 +49,8 @@ impl FindDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        window(ctx, tl!("Search"), "ac-find").open(&mut open).resizable(false).default_width(600.0).show(ctx, |ui| {
-            ui.set_width(600.0);
+        super::show_dialog(ctx, "ac-find", tl!("Search"), [625.0, 320.0], true, Some(&mut open), |ui| {
+            ui.set_width(ui.available_width().max(580.0));
             ui.columns(2, |c| {
                 group(&mut c[0], &tl!("Look for"), |ui| {
                     ui.set_min_height(195.0);
@@ -159,7 +159,7 @@ impl FoundWindow {
         let mut flow = Flow::Keep;
         let mut open = true;
         let mut go: Option<Hit> = None;
-        window(ctx, tf!("Found {n}", n = self.hits.len()), "ac-found").open(&mut open).default_size([640.0, 360.0]).show(ctx, |ui| {
+        super::show_dialog(ctx, "ac-found", tf!("Found {n}", n = self.hits.len()), [640.0, 380.0], true, Some(&mut open), |ui| {
             ui.label(egui::RichText::new(tl!("Double-click a result to go there.")).weak());
             egui::ScrollArea::vertical().auto_shrink(false).max_height(300.0).show(ui, |ui| {
                 for (i, h) in self.hits.iter().enumerate() {

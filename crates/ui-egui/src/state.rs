@@ -67,6 +67,22 @@ pub enum NavTarget {
 pub type Res<T> = archivecraft_engine::Result<T>;
 
 /// What a finished job hands back.
+pub enum OpenedItem {
+    Internal {
+        prepared: dialogs::viewer::PreparedViewer,
+        password_used: Option<String>,
+    },
+    External {
+        temp_dir: PathBuf,
+        temp_file: PathBuf,
+        name: String,
+        encrypted: bool,
+        ignore_mod: bool,
+        program: String,
+        password_used: Option<String>,
+    },
+}
+
 pub enum Outcome {
     Created(Res<Vec<ops::CreateReport>>, PathBuf),
     Extracted(Vec<(PathBuf, Res<ops::ExtractReport>)>, PathBuf, dialogs::extract::DeleteAfter),
@@ -78,6 +94,7 @@ pub enum Outcome {
     Found(Res<usize>, Vec<find::Hit>),
     Benched(Res<bench::BenchResult>),
     Recovery(Res<Vec<PathBuf>>),
+    Opened(PathBuf, Res<OpenedItem>),
 }
 
 /// Who asked for a file picker, so the answer goes back to the right place.
@@ -865,6 +882,27 @@ impl App {
                 }
                 Err(e) => ctl.error("", e.to_string()),
             },
+            Outcome::Opened(archive, r) => match r {
+                Ok(OpenedItem::Internal { prepared, password_used }) => {
+                    self.remember_archive_password(&archive, password_used);
+                    let reuse = self.prefs.get().viewer.reuse_window;
+                    let v = dialogs::viewer::Viewer::from_prepared(&self.ctx, prepared);
+                    if reuse {
+                        self.ui_state.viewers.clear();
+                    }
+                    self.ui_state.viewers.push(v);
+                }
+                Ok(OpenedItem::External { temp_dir, temp_file, name, encrypted, ignore_mod, program, password_used }) => {
+                    self.remember_archive_password(&archive, password_used);
+                    let mtime = std::fs::metadata(&temp_file).and_then(|m| m.modified()).ok();
+                    self.temp_views.push(TempView { temp_dir, temp_file: temp_file.clone(), name, mtime, encrypted, ignore_mod });
+                    if let Err(e) = dialogs::viewer::open_outside(&temp_file, &program) {
+                        self.note(tf!("Could not open it outside: {e}", e = e));
+                    }
+                }
+                Err(Error::Cancelled) => self.note(tl!("Opening cancelled.")),
+                Err(e) => self.problem(&archive, e),
+            },
         }
         let has_problems = ctl.diags.lock().map(|d| d.iter().any(|x| x.severity >= Severity::Warning)).unwrap_or(false);
         if has_problems {
@@ -1054,7 +1092,23 @@ impl App {
         }
     }
 
+    fn remember_archive_password(&mut self, archive: &Path, pw: Option<String>) {
+        if let Some(p) = pw {
+            if let Place::Archive(v) = &mut self.place
+                && v.path == archive
+            {
+                v.password = Some(p.clone());
+            }
+            if self.session_password.is_none() {
+                self.session_password = Some(p);
+            }
+        }
+    }
+
     pub fn view_entry(&mut self, path: String) {
+        if self.busy() {
+            return;
+        }
         let Some((archive, encrypted)) = self
             .open_archive_view()
             .map(|v| (v.path.clone(), v.password.is_some() || v.listing.entries.iter().any(|e| e.path == path && e.encrypted)))
@@ -1062,52 +1116,71 @@ impl App {
             return;
         };
         let pw = self.password_for(&archive);
-        match ops::read_entry(&archive, &path, pw.as_deref()) {
-            Ok(data) => self.show_viewer(path.rsplit('/').next().unwrap_or(&path).to_string(), data, None, Some((archive, path, pw, encrypted))),
-            Err(e) if e.is_password() => {
-                self.ui_state.unlock =
-                    Some(dialogs::progress::PasswordPrompt::new(archive.display().to_string(), path.clone(), pw.is_some(), None).then_view(path));
-            }
-            Err(e) => self.problem(&archive, e),
-        }
-    }
-
-    fn show_viewer(&mut self, name: String, data: Vec<u8>, disk: Option<PathBuf>, archive_ctx: Option<(PathBuf, String, Option<String>, bool)>) {
-        use crate::settings::ViewerKind;
-        use archivecraft_engine::model::util::{matches_any, parse_patterns};
         let viewer = self.prefs.get().viewer.clone();
-        if matches!(viewer.kind, ViewerKind::SystemApp | ViewerKind::External) {
-            let file = match disk {
-                Some(p) => p,
-                None => {
-                    let base_tmp = self.prefs.get().paths.temp_folder.clone().filter(|d| d.is_dir()).unwrap_or_else(std::env::temp_dir);
-                    let dir = base_tmp.join(format!("archivecraft-view-{}-{}", std::process::id(), self.frame_no));
-                    let _ = std::fs::create_dir_all(&dir);
-                    let unpack_all = matches_any(&parse_patterns(&viewer.unpack_all_for), &name);
-                    let ignore_mod = matches_any(&parse_patterns(&viewer.ignore_modifications_for), &name);
-                    let mut p = dir.join(&name);
-                    let mut encrypted = false;
-                    if let Some((archive, entry_path, pw, enc)) = archive_ctx {
-                        encrypted = enc;
-                        if unpack_all {
-                            let mut o = ExtractOptions::to(&dir);
-                            o.overwrite = archivecraft_engine::model::Overwrite::Always;
-                            if ops::extract(&archive, &o, pw.as_deref(), &Ctl::default()).is_ok() {
-                                let candidate = dir.join(&entry_path);
-                                if candidate.exists() {
-                                    p = candidate;
-                                }
-                            }
+        let base_tmp = self.prefs.get().paths.temp_folder.clone().filter(|d| d.is_dir()).unwrap_or_else(std::env::temp_dir);
+        let name = path.rsplit('/').next().unwrap_or(&path).to_string();
+        let title = tf!("Opening {name}", name = name);
+        let dir = base_tmp.join(format!("archivecraft-view-{}-{}", std::process::id(), self.frame_no));
+        self.spawn(JobKind::Open, title, move |ctl| {
+            use crate::settings::ViewerKind;
+            use archivecraft_engine::model::util::{matches_any, parse_patterns, safe_relative};
+            let res = if matches!(viewer.kind, ViewerKind::SystemApp | ViewerKind::External) {
+                let unpack_all = matches_any(&parse_patterns(&viewer.unpack_all_for), &name);
+                let ignore_mod = matches_any(&parse_patterns(&viewer.ignore_modifications_for), &name);
+                let mut o = ExtractOptions::to(&dir);
+                o.overwrite = archivecraft_engine::model::Overwrite::Always;
+                if !unpack_all {
+                    o.only = vec![path.clone()];
+                }
+                match ops::extract(&archive, &o, pw.as_deref(), ctl) {
+                    Ok(rep) => {
+                        let candidate = safe_relative(&path).map(|rel| dir.join(rel)).unwrap_or_else(|| dir.join(&name));
+                        if candidate.exists() {
+                            let program = if viewer.kind == ViewerKind::External { viewer.external_program.clone() } else { String::new() };
+                            Ok(OpenedItem::External {
+                                temp_dir: dir,
+                                temp_file: candidate,
+                                name,
+                                encrypted,
+                                ignore_mod,
+                                program,
+                                password_used: rep.password_used,
+                            })
+                        } else {
+                            let _ = std::fs::remove_dir_all(&dir);
+                            Err(Error::other(format!("\"{path}\" could not be unpacked")))
                         }
                     }
-                    if !p.exists() {
-                        let _ = std::fs::write(&p, &data);
+                    Err(e) => {
+                        let _ = std::fs::remove_dir_all(&dir);
+                        Err(e)
                     }
-                    let mtime = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
-                    self.temp_views.push(TempView { temp_dir: dir, temp_file: p.clone(), name: name.clone(), mtime, encrypted, ignore_mod });
-                    p
+                }
+            } else {
+                match ops::read_entry_ctl(&archive, &path, pw.as_deref(), ctl) {
+                    Ok((data, password_used)) => {
+                        if let Err(e) = ctl.check() {
+                            Err(e)
+                        } else {
+                            ctl.stage("Preparing preview");
+                            let ask = viewer_kind_ask(&viewer);
+                            let prepared = dialogs::viewer::PreparedViewer::prepare(name, data, viewer, ask);
+                            if let Err(e) = ctl.check() { Err(e) } else { Ok(OpenedItem::Internal { prepared, password_used }) }
+                        }
+                    }
+                    Err(e) => Err(e),
                 }
             };
+            Outcome::Opened(archive, res)
+        });
+    }
+
+    fn show_viewer(&mut self, name: String, data: Vec<u8>, disk: Option<PathBuf>, _archive_ctx: Option<(PathBuf, String, Option<String>, bool)>) {
+        use crate::settings::ViewerKind;
+        let viewer = self.prefs.get().viewer.clone();
+        if matches!(viewer.kind, ViewerKind::SystemApp | ViewerKind::External)
+            && let Some(file) = disk
+        {
             let program = if viewer.kind == ViewerKind::External { viewer.external_program.clone() } else { String::new() };
             if let Err(e) = dialogs::viewer::open_outside(&file, &program) {
                 self.note(tf!("Could not open it outside: {e}", e = e));

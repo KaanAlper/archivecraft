@@ -274,9 +274,9 @@ pub fn type_label(name: &str, is_dir: bool) -> String {
 
 /// `"x.zip.001"` → `"x.zip"`; other names unchanged.
 pub fn strip_volume_suffix(name: &str) -> &str {
-    if name.len() > 4 {
+    if name.len() > 4 && name.is_char_boundary(name.len() - 4) {
         let (head, tail) = name.split_at(name.len() - 4);
-        if tail.starts_with('.') && tail[1..].chars().all(|c| c.is_ascii_digit()) {
+        if tail.starts_with('.') && tail[1..].bytes().all(|b| b.is_ascii_digit()) {
             return head;
         }
     }
@@ -330,5 +330,13 @@ mod tests {
         assert_eq!(LocaleStyle::for_locale("en_US.UTF-8").date, DateOrder::MonthSlash);
         assert_eq!(LocaleStyle::for_locale("en_GB").date, DateOrder::DaySlash);
         assert_eq!(LocaleStyle::for_locale(""), en);
+    }
+    #[test]
+    fn volume_suffix_utf8() {
+        assert_eq!(strip_volume_suffix("x.zip.001"), "x.zip");
+        assert_eq!(strip_volume_suffix("arşiv.zip.001"), "arşiv.zip");
+        // Multi-byte character straddling `len() - 4` must not panic.
+        assert_eq!(strip_volume_suffix("abc툖xy"), "abc툖xy");
+        assert_eq!(strip_volume_suffix("arşiv.z"), "arşiv.z");
     }
 }

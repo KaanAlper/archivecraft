@@ -4,18 +4,18 @@ members = ["apps/*", "crates/*"]
 default-members = ["apps/archivecraft"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
 
 [workspace.dependencies]
 # internal
-archivecraft-model = { path = "crates/model", version = "0.2.0" }
-archivecraft-formats = { path = "crates/formats", version = "0.2.0" }
-archivecraft-par2 = { path = "crates/par2", version = "0.2.0" }
-archivecraft-engine = { path = "crates/engine", version = "0.2.0" }
-archivecraft-ui-egui = { path = "crates/ui-egui", version = "0.2.0" }
+archivecraft-model = { path = "crates/model", version = "0.3.0" }
+archivecraft-formats = { path = "crates/formats", version = "0.3.0" }
+archivecraft-par2 = { path = "crates/par2", version = "0.3.0" }
+archivecraft-engine = { path = "crates/engine", version = "0.3.0" }
+archivecraft-ui-egui = { path = "crates/ui-egui", version = "0.3.0" }
 
 # craft-libs: one pinned revision for every craft-* crate.
 craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "90e14375a4a461fb42eba802846250b2473366f7" }

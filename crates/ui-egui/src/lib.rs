@@ -71,7 +71,7 @@ fn native_options(launch: &Launch) -> eframe::NativeOptions {
         // Standalone dialogs: a first guess; the window is then fitted to the dialog it shows.
         Some(LaunchAction::AddDialog(_) | LaunchAction::ExtractDialog(_) | LaunchAction::Convert(_)) => ([640.0, 480.0], [320.0, 200.0]),
         Some(LaunchAction::AddZip(_) | LaunchAction::ExtractHere(_) | LaunchAction::ExtractFolder(_) | LaunchAction::Test(_)) => {
-            ([460.0, 320.0], [320.0, 200.0])
+            ([480.0, 215.0], [360.0, 180.0])
         }
         None => ([1000.0, 640.0], [640.0, 400.0]),
     };

@@ -175,9 +175,12 @@ pub fn list(path: &Path) -> Result<Listing> {
     })
 }
 
-pub fn visit(path: &Path, want: Want, f: VisitFn) -> Result<()> {
+pub fn visit(path: &Path, want: Want, f: VisitFn, ctl: Option<&archivecraft_model::Ctl>) -> Result<()> {
     let (mut file, items) = collect(path)?;
     for item in items {
+        if let Some(c) = ctl {
+            c.check()?;
+        }
         if !want(&item.entry) {
             continue;
         }

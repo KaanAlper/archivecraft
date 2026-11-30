@@ -19,6 +19,7 @@ pub enum JobKind {
     Find,
     Bench,
     Recovery,
+    Open,
 }
 
 pub struct Job<T: Send + 'static> {

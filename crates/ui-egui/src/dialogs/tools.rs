@@ -1,7 +1,7 @@
 //! Smaller windows: confirmations, selection by pattern, repair, convert, recovery data, speed
 //! test and bookmarks.
 
-use super::{Flow, group, ok_cancel, window};
+use super::{Flow, group, ok_cancel};
 use crate::rows::RowRef;
 use crate::state::{App, Pick};
 use crate::{tf, tl};
@@ -29,8 +29,8 @@ impl Confirm {
 
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
-        egui::Modal::new(egui::Id::unique("ac-confirm")).show(ctx, |ui| {
-            ui.set_max_width(440.0);
+        let closed = super::show_dialog(ctx, "ac-confirm", tl!("Confirm"), [450.0, 150.0], true, None, |ui| {
+            ui.set_max_width(ui.available_width().max(380.0));
             let text = match &self.what {
                 ConfirmWhat::Recycle(p) if p.len() == 1 => tf!("Move \"{n}\" to the recycle bin?", n = p[0].display()),
                 ConfirmWhat::Recycle(p) => tf!("Move these {n} items to the recycle bin?", n = p.len()),
@@ -60,7 +60,7 @@ impl Confirm {
                 }
             });
         });
-        flow
+        if closed { Flow::Close } else { flow }
     }
 }
 
@@ -116,7 +116,7 @@ impl RepairDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        window(ctx, tl!("Repair an archive"), "ac-repair").open(&mut open).resizable(false).default_width(460.0).show(ctx, |ui| {
+        super::show_dialog(ctx, "ac-repair", tl!("Repair an archive"), [490.0, 220.0], true, Some(&mut open), |ui| {
             ui.label(egui::RichText::new(self.archive.display().to_string()).strong());
             ui.label(if archivecraft_engine::par2::find_for(&self.archive).is_some() {
                 tl!("Recovery data was found: damaged parts can be rebuilt exactly.")
@@ -174,7 +174,7 @@ impl ConvertDialog {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut flow = Flow::Keep;
         let mut open = true;
-        window(ctx, tl!("Convert archives"), "ac-convert").open(&mut open).resizable(false).default_width(480.0).show(ctx, |ui| {
+        super::show_dialog(ctx, "ac-convert", tl!("Convert archives"), [510.0, 260.0], true, Some(&mut open), |ui| {
             if self.sources.is_empty() {
                 ui.label(tl!("Choose archives in the list first, or open one."));
             }
@@ -271,7 +271,7 @@ impl BenchWindow {
     pub fn show(&mut self, app: &mut App, ctx: &egui::Context) -> Flow {
         let mut open = true;
         let mut esc = false;
-        window(ctx, tl!("Speed test"), "ac-bench").open(&mut open).default_width(480.0).show(ctx, |ui| {
+        super::show_dialog(ctx, "ac-bench", tl!("Speed test"), [500.0, 260.0], true, Some(&mut open), |ui| {
             ui.horizontal_wrapped(|ui| {
                 for f in Format::WRITABLE {
                     ui.radio_value(&mut self.format, f, tl!(f.label()));
@@ -328,7 +328,7 @@ impl BookmarksWindow {
         let mut changed = false;
         let mut go = None;
         let mut esc = false;
-        window(ctx, tl!("Bookmarks"), "ac-bookmarks").open(&mut open).default_width(480.0).show(ctx, |ui| {
+        super::show_dialog(ctx, "ac-bookmarks", tl!("Bookmarks"), [500.0, 300.0], true, Some(&mut open), |ui| {
             if list.is_empty() {
                 ui.label(tl!("No bookmarks yet. Use Bookmarks > Bookmark this place."));
             }
